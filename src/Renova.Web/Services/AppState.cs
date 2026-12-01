@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.JSInterop;
 using Renova.Core.Domain;
 using Renova.Core.Models;
@@ -6,6 +7,11 @@ using Renova.Core.Serialization;
 namespace Renova.Web.Services;
 
 public enum CloudStatus { Unavailable, Connecting, SignedOut, Syncing, Synced, Error }
+
+/// <summary>Situação da conta conectada: o admin sempre é Approved; os outros dependem da aprovação.</summary>
+public enum AccessStatus { Unknown, Pending, Approved, Blocked }
+
+public sealed record AccessRequest(string Uid, string Email, string Name, string Photo, AccessStatus Status, DateTimeOffset? RequestedAt);
 
 public sealed record DashboardView(List<DerivedItem> Items, List<DerivedItem> Visible, Summary Summary);
 
@@ -27,6 +33,8 @@ public sealed class AppState(RenovaJs js)
     /// <summary>UpdatedAt (ticks UTC) da última versão em comum com a nuvem.</summary>
     private long? _lastSync;
 
+    private bool _accessListLoaded;
+
     public RenovaData Data { get; private set; } = RenovaData.Empty();
     public bool Loaded { get; private set; }
 
@@ -36,6 +44,16 @@ public sealed class AppState(RenovaJs js)
     public CloudStatus CloudStatus { get; private set; } = CloudStatus.Connecting;
     public string? CloudEmail { get; private set; }
     public string? CloudError { get; private set; }
+
+    public bool IsAdmin { get; private set; }
+    public AccessStatus Access { get; private set; } = AccessStatus.Unknown;
+
+    /// <summary>Pedidos de acesso (só preenchido para o administrador).</summary>
+    public IReadOnlyList<AccessRequest> AccessRequests { get; private set; } = [];
+    public int PendingRequests => AccessRequests.Count(r => r.Status == AccessStatus.Pending);
+
+    /// <summary>Disparado quando chega um pedido de acesso novo (para avisar o admin).</summary>
+    public event Action<AccessRequest>? NewAccessRequest;
 
     public event Action? Changed;
     private void Notify() => Changed?.Invoke();
@@ -198,10 +216,14 @@ public sealed class AppState(RenovaJs js)
     }
 
     [JSInvokable]
-    public async Task OnAuthChanged(string? email)
+    public async Task OnAuthChanged(string? email, bool isAdmin)
     {
         CloudEmail = email;
         CloudError = null;
+        IsAdmin = isAdmin;
+        Access = AccessStatus.Unknown;
+        AccessRequests = [];
+        _accessListLoaded = false;
         if (email is null)
         {
             _cloudCts?.Cancel();
@@ -210,6 +232,72 @@ public sealed class AppState(RenovaJs js)
         CloudStatus = email is null ? CloudStatus.SignedOut : CloudStatus.Syncing;
         Notify();
     }
+
+    [JSInvokable]
+    public Task OnAccessChanged(string status)
+    {
+        Access = ParseAccess(status);
+        Notify();
+        return Task.CompletedTask;
+    }
+
+    [JSInvokable]
+    public Task OnAccessList(string json)
+    {
+        var previous = AccessRequests.Select(r => r.Uid).ToHashSet();
+        var list = new List<AccessRequest>();
+        using (var doc = JsonDocument.Parse(json))
+        {
+            foreach (var e in doc.RootElement.EnumerateArray())
+            {
+                var ms = e.GetProperty("requestedAt").GetInt64();
+                list.Add(new AccessRequest(
+                    e.GetProperty("uid").GetString() ?? "",
+                    e.GetProperty("email").GetString() ?? "",
+                    e.GetProperty("name").GetString() ?? "",
+                    e.GetProperty("photo").GetString() ?? "",
+                    ParseAccess(e.GetProperty("status").GetString()),
+                    ms > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(ms) : null));
+            }
+        }
+
+        AccessRequests = list.OrderBy(r => r.Status).ThenByDescending(r => r.RequestedAt).ToList();
+        var firstLoad = !_accessListLoaded;
+        _accessListLoaded = true;
+        if (!firstLoad)
+        {
+            foreach (var r in AccessRequests.Where(r => r.Status == AccessStatus.Pending && !previous.Contains(r.Uid)))
+                NewAccessRequest?.Invoke(r);
+        }
+        Notify();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>null = ok; senão, mensagem de erro.</summary>
+    public async Task<string?> SetAccessAsync(string uid, AccessStatus status)
+    {
+        var code = await js.AccessSetStatusAsync(uid, status switch
+        {
+            AccessStatus.Approved => "approved",
+            AccessStatus.Blocked => "blocked",
+            _ => "pending",
+        });
+        return code is null ? null : $"Não foi possível alterar o acesso ({code}).";
+    }
+
+    public async Task<string?> RemoveAccessAsync(string uid)
+    {
+        var code = await js.AccessRemoveAsync(uid);
+        return code is null ? null : $"Não foi possível remover ({code}).";
+    }
+
+    private static AccessStatus ParseAccess(string? status) => status switch
+    {
+        "approved" => AccessStatus.Approved,
+        "blocked" => AccessStatus.Blocked,
+        "pending" => AccessStatus.Pending,
+        _ => AccessStatus.Unknown,
+    };
 
     [JSInvokable]
     public Task OnCloudError(string code)

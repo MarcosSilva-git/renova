@@ -12,6 +12,10 @@ const FIREBASE_CONFIG = {
   appId: '1:323395812573:web:41d8503a2dd72dc91caf34',
 };
 
+// Administrador: aprova os outros acessos. Precisa ser o mesmo e-mail de firestore.rules
+// (aqui só decide o que a tela mostra; quem garante a segurança são as regras).
+const ADMIN_EMAIL = 'marcosjoseoliveira.mj@gmail.com';
+
 // ---------- localStorage ----------
 
 export function storageGet(key) {
@@ -39,12 +43,49 @@ export function registerShortcuts() {
 // ---------- nuvem (Firebase Auth + Firestore) ----------
 // O SDK é carregado sob demanda: se o CDN falhar, o resto do app continua funcionando offline.
 
-let fb = null;        // { auth, db, authMod, fsMod }
-let unsubDoc = null;  // listener do documento do usuário
+let fb = null;           // { auth, db, authMod, fsMod }
+let unsubData = null;    // listener do documento de dados do usuário
+let unsubAccess = null;  // listener do pedido de acesso do próprio usuário
+let unsubList = null;    // listener da lista de pedidos (só admin)
 
-const userDoc = () => fb.fsMod.doc(fb.db, 'users', fb.auth.currentUser.uid, 'renova', 'data');
+const dataDoc = () => fb.fsMod.doc(fb.db, 'users', fb.auth.currentUser.uid, 'renova', 'data');
+const accessDoc = (uid) => fb.fsMod.doc(fb.db, 'access', uid);
 
-/** Inicializa o Firebase e avisa o .NET (OnAuthChanged, OnCloudData, OnCloudError). */
+function stopListeners() {
+  for (const off of [unsubData, unsubAccess, unsubList]) off?.();
+  unsubData = unsubAccess = unsubList = null;
+}
+
+function watchData(dotnet) {
+  if (unsubData) return;
+  unsubData = fb.fsMod.onSnapshot(dataDoc(), (snap) => {
+    if (snap.metadata.hasPendingWrites) return; // eco da nossa própria gravação
+    dotnet.invokeMethodAsync('OnCloudData', snap.exists() ? (snap.data().json ?? null) : null);
+  }, (err) => {
+    console.error('[renova] firestore', err);
+    dotnet.invokeMethodAsync('OnCloudError', err?.code ?? 'erro');
+  });
+}
+
+function watchAccessList(dotnet) {
+  const { fsMod, db } = fb;
+  unsubList = fsMod.onSnapshot(fsMod.collection(db, 'access'), (snap) => {
+    const list = snap.docs.map((d) => {
+      const x = d.data();
+      return {
+        uid: d.id,
+        email: x.email ?? '',
+        name: x.name ?? '',
+        photo: x.photo ?? '',
+        status: x.status ?? 'pending',
+        requestedAt: x.requestedAt?.toMillis?.() ?? 0,
+      };
+    });
+    dotnet.invokeMethodAsync('OnAccessList', JSON.stringify(list));
+  }, (err) => console.error('[renova] lista de acessos', err));
+}
+
+/** Inicializa o Firebase e avisa o .NET (OnAuthChanged, OnAccessChanged, OnCloudData, OnCloudError, OnAccessList). */
 export async function cloudInit(dotnet) {
   try {
     const base = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}`;
@@ -68,15 +109,41 @@ export async function cloudInit(dotnet) {
     authMod.getRedirectResult(auth).catch(() => {});
 
     authMod.onAuthStateChanged(auth, (user) => {
-      unsubDoc?.();
-      unsubDoc = null;
-      dotnet.invokeMethodAsync('OnAuthChanged', user?.email ?? null);
+      stopListeners();
+      const isAdmin = !!user && user.emailVerified && user.email?.toLowerCase() === ADMIN_EMAIL;
+      dotnet.invokeMethodAsync('OnAuthChanged', user?.email ?? null, isAdmin);
       if (!user) return;
-      unsubDoc = fsMod.onSnapshot(userDoc(), (snap) => {
-        if (snap.metadata.hasPendingWrites) return; // eco da nossa própria gravação
-        dotnet.invokeMethodAsync('OnCloudData', snap.exists() ? (snap.data().json ?? null) : null);
+
+      if (isAdmin) {
+        dotnet.invokeMethodAsync('OnAccessChanged', 'approved');
+        watchData(dotnet);
+        watchAccessList(dotnet);
+        return;
+      }
+
+      // demais contas: precisam de aprovação
+      unsubAccess = fsMod.onSnapshot(accessDoc(user.uid), async (snap) => {
+        if (!snap.exists()) {
+          try {
+            await fsMod.setDoc(accessDoc(user.uid), {
+              email: user.email ?? '',
+              name: user.displayName ?? '',
+              photo: user.photoURL ?? '',
+              status: 'pending',
+              requestedAt: fsMod.serverTimestamp(),
+            });
+          } catch (err) {
+            console.error('[renova] pedido de acesso', err);
+            dotnet.invokeMethodAsync('OnCloudError', err?.code ?? 'erro');
+          }
+          return;
+        }
+        const status = snap.data().status ?? 'pending';
+        dotnet.invokeMethodAsync('OnAccessChanged', status);
+        if (status === 'approved') watchData(dotnet);
+        else { unsubData?.(); unsubData = null; }
       }, (err) => {
-        console.error('[renova] firestore', err);
+        console.error('[renova] acesso', err);
         dotnet.invokeMethodAsync('OnCloudError', err?.code ?? 'erro');
       });
     });
@@ -109,6 +176,7 @@ export async function cloudSignIn() {
 }
 
 export async function cloudSignOut() {
+  stopListeners();
   if (fb) await fb.authMod.signOut(fb.auth);
 }
 
@@ -118,10 +186,33 @@ export async function cloudSave(json) {
   try {
     let updatedAt = null;
     try { updatedAt = JSON.parse(json).updatedAt ?? null; } catch { /* só metadado */ }
-    await fb.fsMod.setDoc(userDoc(), { json, updatedAt, savedAt: fb.fsMod.serverTimestamp() });
+    await fb.fsMod.setDoc(dataDoc(), { json, updatedAt, savedAt: fb.fsMod.serverTimestamp() });
     return true;
   } catch (err) {
     console.error('[renova] cloudSave', err);
     return false;
+  }
+}
+
+// ---------- administração de acessos (as regras só permitem ao admin) ----------
+
+/** status: 'approved' | 'blocked' | 'pending'. Devolve null ou o código do erro. */
+export async function accessSetStatus(uid, status) {
+  try {
+    await fb.fsMod.updateDoc(accessDoc(uid), { status, decidedAt: fb.fsMod.serverTimestamp() });
+    return null;
+  } catch (err) {
+    console.error('[renova] accessSetStatus', err);
+    return err?.code ?? 'erro';
+  }
+}
+
+export async function accessRemove(uid) {
+  try {
+    await fb.fsMod.deleteDoc(accessDoc(uid));
+    return null;
+  } catch (err) {
+    console.error('[renova] accessRemove', err);
+    return err?.code ?? 'erro';
   }
 }

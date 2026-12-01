@@ -1,0 +1,63 @@
+@* Tela para contas que ainda não podem usar o Renova: verificando, aguardando aprovação ou bloqueada. *@
+<div class="login dots">
+    <main class="login-card" aria-label="Acesso ao Renova">
+        <div class="login-brand">
+            <span class="brand-mark brand-mark-lg" aria-hidden="true"><Icon Name="logo" Size="22" Stroke="2.4" /></span>
+            <span>Renova</span>
+        </div>
+
+        <div class="access-state @StateClass">
+            @switch (Mode)
+            {
+                case AccessStatus.Pending:
+                    <span class="access-icon"><Icon Name="clock" Size="22" /></span>
+                    <h1>Aguardando aprovação</h1>
+                    <p class="muted">Seu pedido de acesso foi enviado. Assim que o administrador aprovar, esta tela se atualiza sozinha.</p>
+                    break;
+                case AccessStatus.Blocked:
+                    <span class="access-icon"><Icon Name="lock" Size="22" /></span>
+                    <h1>Acesso não autorizado</h1>
+                    <p class="muted">Esta conta não tem permissão para usar o Renova.</p>
+                    break;
+                default:
+                    if (Error is null)
+                    {
+                        <span class="spinner spinner-light" aria-hidden="true"></span>
+                        <h1>Verificando acesso…</h1>
+                    }
+                    else
+                    {
+                        <span class="access-icon"><Icon Name="x" Size="22" /></span>
+                        <h1>Não foi possível verificar o acesso</h1>
+                    }
+                    break;
+            }
+        </div>
+
+        @if (Error is not null)
+        {
+            <p class="small error-text" role="alert">@Error</p>
+        }
+
+        <div class="access-account">
+            <span class="muted small">Conectado como</span>
+            <strong class="ellipsis">@Email</strong>
+        </div>
+
+        <button type="button" class="btn btn-ghost btn-lg" @onclick="OnSignOut">Usar outra conta</button>
+    </main>
+</div>
+
+@code {
+    [Parameter] public AccessStatus Mode { get; set; }
+    [Parameter] public string? Email { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback OnSignOut { get; set; }
+
+    private string StateClass => Mode switch
+    {
+        AccessStatus.Pending => "u-soon",
+        AccessStatus.Blocked => "u-critical",
+        _ => Error is null ? "" : "u-critical",
+    };
+}

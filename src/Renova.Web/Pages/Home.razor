@@ -16,6 +16,11 @@ else if (State.CloudEmail is null && State.CloudStatus != CloudStatus.Unavailabl
 {
     <LoginScreen Busy="_signingIn" Error="@(_signInError ?? State.CloudError)" OnSignIn="SignInAsync" />
 }
+else if (State.CloudEmail is not null && !State.IsAdmin && State.Access != AccessStatus.Approved)
+{
+    <AccessScreen Mode="State.Access" Email="@State.CloudEmail"
+                  Error="@(State.CloudStatus == CloudStatus.Error ? State.CloudError : null)" OnSignOut="SignOutQuietAsync" />
+}
 else
 {
     <header class="topbar">
@@ -33,6 +38,17 @@ else
         <button type="button" class="btn btn-ghost btn-icon" aria-label="Histórico de pagamentos" title="Histórico" @onclick="() => Open(Dialog.History)">
             <Icon Name="history" Size="18" />
         </button>
+        @if (State.IsAdmin)
+        {
+            <button type="button" class="btn btn-ghost btn-icon badge-host" title="Acessos" @onclick="() => Open(Dialog.Access)"
+                    aria-label="@(State.PendingRequests > 0 ? $"Acessos, {State.PendingRequests} pendentes" : "Acessos")">
+                <Icon Name="users" Size="18" />
+                @if (State.PendingRequests > 0)
+                {
+                    <span class="count-badge mono">@State.PendingRequests</span>
+                }
+            </button>
+        }
         <button type="button" class="btn btn-ghost btn-icon" aria-label="Ajustes" title="Ajustes" @onclick="() => Open(Dialog.Settings)">
             <Icon Name="sliders" Size="18" />
         </button>
@@ -72,6 +88,10 @@ else
         case Dialog.Settings:
             <SettingsDialog Settings="State.Data.Settings" OnSave="SaveRatesAsync" OnClose="Close" />
             break;
+        case Dialog.Access:
+            <AccessDialog Requests="State.AccessRequests" Today="today" OnSetStatus="State.SetAccessAsync"
+                          OnRemove="State.RemoveAccessAsync" OnError="Toasts.Error" OnClose="Close" />
+            break;
         case Dialog.History:
             <HistoryDialog Data="State.Data" Today="today" OnClose="Close" />
             break;
@@ -81,7 +101,7 @@ else
 <ToastHost />
 
 @code {
-    private enum Dialog { None, Item, Settings, History }
+    private enum Dialog { None, Item, Settings, History, Access }
 
     private Dialog _dialog = Dialog.None;
     private Item? _editing;
@@ -91,12 +111,25 @@ else
     protected override async Task OnInitializedAsync()
     {
         State.Changed += OnStateChanged;
+        State.NewAccessRequest += OnNewAccessRequest;
         await State.InitializeAsync();
     }
 
     private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
 
-    public void Dispose() => State.Changed -= OnStateChanged;
+    private void OnNewAccessRequest(AccessRequest r) =>
+        Toasts.Show($"Novo pedido de acesso: {r.Email}", "Ver", () =>
+        {
+            _dialog = Dialog.Access;
+            StateHasChanged();
+            return Task.CompletedTask;
+        });
+
+    public void Dispose()
+    {
+        State.Changed -= OnStateChanged;
+        State.NewAccessRequest -= OnNewAccessRequest;
+    }
 
     private void Open(Dialog dialog) => _dialog = dialog;
 
@@ -164,6 +197,9 @@ else
             _signingIn = false;
         }
     }
+
+    /// <summary>Sair na tela de acesso pendente/bloqueado: sem confirmação, não há dados aqui.</summary>
+    private async Task SignOutQuietAsync() => await State.SignOutAsync();
 
     private async Task SignOutAsync()
     {

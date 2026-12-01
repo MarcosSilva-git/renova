@@ -1,10 +1,41 @@
 rules_version = '2';
-// Regras do Firestore do Renova (copie para Firestore → Regras no console do Firebase).
-// Cada conta Google só lê e grava o próprio documento em users/{uid}/renova/data.
+// Regras do Firestore do Renova (copie para Firestore → Regras no console do Firebase e clique em Publicar).
+//
+// - O administrador (e-mail abaixo) sempre tem acesso e aprova os outros.
+// - Qualquer outra conta Google, ao entrar, cria um pedido em access/{uid} com status "pending".
+// - Só contas com status "approved" leem e gravam os próprios dados em users/{uid}/...
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email == "marcosjoseoliveira.mj@gmail.com"
+        && request.auth.token.email_verified == true;
+    }
+
+    function isApproved() {
+      return isAdmin()
+        || get(/databases/$(database)/documents/access/$(request.auth.uid)).data.status == "approved";
+    }
+
+    // Pedidos de acesso: o próprio usuário cria o seu (sempre como "pending");
+    // só o administrador lista, aprova, bloqueia ou remove.
+    match /access/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.status == "pending"
+        && request.resource.data.email == request.auth.token.email;
+      allow update, delete: if isAdmin();
+    }
+
+    // Dados de cada usuário: só ele mesmo, e só depois de aprovado.
     match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if signedIn() && request.auth.uid == uid && isApproved();
     }
   }
 }

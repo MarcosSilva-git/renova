@@ -1,0 +1,110 @@
+@* Tela do administrador: aprova, recusa, bloqueia ou exclui pedidos de acesso. Atualiza em tempo real. *@
+<Modal Title="Acessos" OnClose="OnClose">
+    @if (Requests.Count == 0)
+    {
+        <p class="muted">Ninguém pediu acesso ainda. Quando outra conta Google entrar no site, o pedido aparece aqui.</p>
+    }
+    else
+    {
+        @foreach (var group in Groups)
+        {
+            var items = Requests.Where(r => r.Status == group.Status).ToList();
+            if (items.Count == 0) continue;
+            <section class="access-group">
+                <h3 class="mono">@group.Title <span>@items.Count</span></h3>
+                <ul class="access-list">
+                    @foreach (var r in items)
+                    {
+                        <li @key="r.Uid">
+                            @if (!string.IsNullOrEmpty(r.Photo))
+                            {
+                                <img class="access-avatar" src="@r.Photo" alt="" referrerpolicy="no-referrer" />
+                            }
+                            else
+                            {
+                                <span class="access-avatar mono">@Initials(r)</span>
+                            }
+                            <div class="stack">
+                                <strong class="ellipsis">@(string.IsNullOrWhiteSpace(r.Name) ? r.Email : r.Name)</strong>
+                                <span class="muted small ellipsis">@r.Email</span>
+                                @if (r.RequestedAt is { } at)
+                                {
+                                    <span class="muted small mono">pedido em @Format.ShortDate(DateOnly.FromDateTime(at.LocalDateTime), Today)</span>
+                                }
+                            </div>
+                            <div class="access-actions">
+                                @switch (r.Status)
+                                {
+                                    case AccessStatus.Pending:
+                                        <button type="button" class="btn btn-ghost btn-sm" disabled="@Busy(r)" @onclick="() => Set(r, AccessStatus.Blocked)">Recusar</button>
+                                        <button type="button" class="btn btn-primary btn-sm" disabled="@Busy(r)" @onclick="() => Set(r, AccessStatus.Approved)">Aprovar</button>
+                                        break;
+                                    case AccessStatus.Approved:
+                                        <button type="button" class="btn btn-danger btn-sm" disabled="@Busy(r)" @onclick="() => Set(r, AccessStatus.Blocked)">Bloquear</button>
+                                        break;
+                                    default:
+                                        <button type="button" class="btn btn-ghost btn-sm" disabled="@Busy(r)" @onclick="() => Remove(r)">Excluir</button>
+                                        <button type="button" class="btn btn-ghost btn-sm" disabled="@Busy(r)" @onclick="() => Set(r, AccessStatus.Approved)">Aprovar</button>
+                                        break;
+                                }
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+        <p class="muted small">Bloquear corta o acesso na hora. Excluir apaga o pedido; se a pessoa entrar de novo, um novo pedido aparece aqui.</p>
+    }
+</Modal>
+
+@code {
+    private static readonly (AccessStatus Status, string Title)[] Groups =
+    [
+        (AccessStatus.Pending, "Pendentes"),
+        (AccessStatus.Approved, "Aprovados"),
+        (AccessStatus.Blocked, "Bloqueados"),
+    ];
+
+    private readonly HashSet<string> _busy = [];
+
+    [Parameter, EditorRequired] public IReadOnlyList<AccessRequest> Requests { get; set; } = [];
+    [Parameter] public DateOnly Today { get; set; }
+    [Parameter] public Func<string, AccessStatus, Task<string?>>? OnSetStatus { get; set; }
+    [Parameter] public Func<string, Task<string?>>? OnRemove { get; set; }
+    [Parameter] public EventCallback<string> OnError { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private bool Busy(AccessRequest r) => _busy.Contains(r.Uid);
+
+    private Task Set(AccessRequest r, AccessStatus status) =>
+        Run(r, () => OnSetStatus?.Invoke(r.Uid, status) ?? Task.FromResult<string?>(null));
+
+    private Task Remove(AccessRequest r) =>
+        Run(r, () => OnRemove?.Invoke(r.Uid) ?? Task.FromResult<string?>(null));
+
+    private async Task Run(AccessRequest r, Func<Task<string?>> action)
+    {
+        _busy.Add(r.Uid);
+        try
+        {
+            var error = await action();
+            if (error is not null) await OnError.InvokeAsync(error);
+        }
+        finally
+        {
+            _busy.Remove(r.Uid);
+        }
+    }
+
+    private static string Initials(AccessRequest r)
+    {
+        var source = string.IsNullOrWhiteSpace(r.Name) ? r.Email : r.Name;
+        var parts = source.Split(new[] { ' ', '.', '@' }, StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length switch
+        {
+            0 => "?",
+            1 => parts[0][..1].ToUpperInvariant(),
+            _ => $"{parts[0][0]}{parts[1][0]}".ToUpperInvariant(),
+        };
+    }
+}

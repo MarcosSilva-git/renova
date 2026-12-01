@@ -12,6 +12,7 @@ Controle pessoal de assinaturas e vencimentos (domínios, VPS, softwares, servi�
 - Ciclos mensal, trimestral, semestral, anual e bienal
 - Filtro por categoria e busca (⌘K / Ctrl+K)
 - Tela de login com Google e sincronização entre aparelhos (Firebase)
+- Controle de acesso: outras contas pedem acesso e o administrador aprova, recusa ou bloqueia na tela **Acessos**
 - Responsivo
 
 ## Onde ficam os dados
@@ -22,7 +23,9 @@ Controle pessoal de assinaturas e vencimentos (domínios, VPS, softwares, servi�
 | `localStorage` | Cache local: o site abre na hora e funciona offline. Sair da conta apaga o cache deste navegador |
 
 - Documento: `users/{uid}/renova/data`, com o JSON completo no campo `json` (formato abaixo).
-- Regras de segurança em [`firestore.rules`](firestore.rules): cada conta só acessa o próprio documento.
+- Regras de segurança em [`firestore.rules`](firestore.rules): o administrador (e-mail fixo nas regras e em
+  `wwwroot/js/renova.js`) sempre tem acesso; as demais contas criam um pedido em `access/{uid}` com status
+  `pending` e só leem/gravam os próprios dados depois de `approved`.
 - Sincronização: o app guarda a versão em comum com a nuvem. Se só a nuvem mudou, adota a nuvem; se só este
   aparelho mudou, envia; se os dois mudaram (ex.: edição offline), mescla por item e envia.
 - O SDK do Firebase (13.4.0) é carregado sob demanda pelo CDN em `wwwroot/js/renova.js`, junto com a configuração

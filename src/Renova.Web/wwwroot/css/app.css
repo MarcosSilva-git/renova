@@ -306,3 +306,41 @@ label.btn { position: relative; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .login-card > .login-foot { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .login-card, .spinner { animation: none; } }
+
+/* ---------- acesso ---------- */
+.access-state { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 8px 0; }
+.access-state h1 { font-size: 22px; letter-spacing: -0.02em; }
+.access-state p { margin: 0; max-width: 320px; }
+.access-icon {
+  width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center;
+  color: var(--u, var(--muted)); background: var(--u-soft, var(--surface-2)); border: 1px solid var(--line);
+}
+.spinner-light { width: 28px; height: 28px; border-color: rgba(255, 255, 255, .12); border-top-color: var(--accent); }
+.access-account {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); min-width: 0;
+}
+.access-account strong { max-width: 100%; }
+
+.badge-host { position: relative; }
+.count-badge {
+  position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; display: grid; place-items: center;
+}
+.access-group { margin-bottom: 18px; }
+.access-group h3 { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); margin: 0 0 8px; }
+.access-group h3 span { color: var(--muted); margin-left: 4px; }
+.access-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.access-list li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
+.access-list li:first-child { border-top: 0; }
+.access-avatar {
+  width: 36px; height: 36px; flex: none; border-radius: 50%; object-fit: cover;
+  background: var(--surface-3); border: 1px solid #23262C; display: grid; place-items: center;
+  font-size: 12px; font-weight: 700; color: var(--text-2);
+}
+.access-list .stack { flex: 1; }
+.access-actions { display: flex; gap: 6px; flex: none; }
+@media (max-width: 520px) {
+  .access-list li { flex-wrap: wrap; }
+  .access-actions { width: 100%; justify-content: flex-end; }
+}
