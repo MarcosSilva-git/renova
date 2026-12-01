@@ -59,41 +59,46 @@ else
     </header>
 
     <main class="container">
-        @if (view.Items.Count == 0)
+        @if (view.Items.Count == 0 && view.Archived.Count == 0)
         {
             <EmptyState OnNew="NewItem" OnSample="LoadSampleAsync" />
         }
         else
         {
-            <div class="grid-top">
-                <HeroCard Item="view.Items[0]" Today="today" OnPay="PayAsync" />
-                <KpiCards Summary="view.Summary" />
-            </div>
-            <TimelineCard Items="view.Items" Today="today" />
+            @if (view.Items.Count > 0)
+            {
+                <div class="grid-top">
+                    <HeroCard Item="view.Items[0]" Today="today" OnPay="PayAsync" />
+                    <KpiCards Summary="view.Summary" />
+                </div>
+                <TimelineCard Items="view.Items" Today="today" />
+            }
             <div class="grid-main">
-                <ItemsCard Items="view.Items" Visible="view.Visible" Filter="@State.Filter" Query="@State.Query" Today="today"
-                           OnFilter="State.SetFilter" OnPay="PayAsync" OnEdit="EditItem" />
+                <ItemsCard Items="view.Items" Archived="view.Archived" Visible="view.Visible" Filter="@State.Filter" Query="@State.Query" Today="today"
+                           OnFilter="State.SetFilter" OnPay="PayAsync" OnEdit="EditItem" OnUnarchive="UnarchiveAsync" />
                 <aside class="aside">
                     <CategoryCard Items="view.Items" />
                 </aside>
             </div>
+            <SpendCard Months="view.Spend" Today="today" />
         }
     </main>
 
     @switch (_dialog)
     {
         case Dialog.Item:
-            <ItemDialog Item="_editing" Today="today" OnSave="SaveItemAsync" OnDelete="DeleteItemAsync" OnClose="Close" />
+            <ItemDialog Item="_editing" Today="today" OnSave="SaveItemAsync" OnDelete="DeleteItemAsync" OnToggleArchive="ToggleArchiveAsync" OnClose="Close" />
             break;
         case Dialog.Settings:
-            <SettingsDialog Settings="State.Data.Settings" Email="@State.CloudEmail" OnSave="SaveRatesAsync" OnSignOut="SignOutAsync" OnClose="Close" />
+            <SettingsDialog Settings="State.Data.Settings" Email="@State.CloudEmail" RatesUpdatedAt="State.Data.Settings.RatesUpdatedAt"
+                            OnSave="SaveRatesAsync" OnBackup="BackupAsync" OnRestore="RestoreAsync" OnSignOut="SignOutAsync" OnClose="Close" />
             break;
         case Dialog.Access:
             <AccessDialog Requests="State.AccessRequests" Today="today" OnSetStatus="State.SetAccessAsync"
                           OnRemove="State.RemoveAccessAsync" OnError="Toasts.Error" OnClose="Close" />
             break;
         case Dialog.History:
-            <HistoryDialog Data="State.Data" Today="today" OnClose="Close" />
+            <HistoryDialog Data="State.Data" Today="today" OnDelete="DeletePaymentAsync" OnClose="Close" />
             break;
     }
 }
@@ -173,6 +178,38 @@ else
         if (undo is not null) Toasts.Show($"\"{name}\" excluído", "Desfazer", undo);
     }
 
+    private async Task ToggleArchiveAsync()
+    {
+        if (_editing is null) return;
+        var (id, name, archive) = (_editing.Id, _editing.Name, !_editing.Archived);
+        Close();
+        await State.SetArchivedAsync(id, archive);
+        Toasts.Show(archive ? $"\"{name}\" arquivado" : $"\"{name}\" reativado", "Desfazer", () => State.SetArchivedAsync(id, !archive));
+    }
+
+    private async Task UnarchiveAsync(string id)
+    {
+        await State.SetArchivedAsync(id, false);
+        var name = State.Data.Items.Find(i => i.Id == id)?.Name ?? "Item";
+        Toasts.Show($"\"{name}\" reativado");
+        if (State.Data.Items.All(i => !i.Archived)) State.SetFilter("all");
+    }
+
+    private async Task DeletePaymentAsync(Payment p)
+    {
+        var item = State.Data.Items.Find(i => i.Id == p.ItemId);
+        var willRevert = item is not null && item.NextDue == Rules.NextDue(p.DueDate, item.Cycle);
+        var message = $"Excluir o pagamento de {Format.Money(p.Amount, p.Currency)} ({(string.IsNullOrWhiteSpace(p.ItemName) ? "item removido" : p.ItemName)})?"
+            + (willRevert ? $" O vencimento volta para {Format.ShortDate(p.DueDate, Rules.Today())}." : "");
+        if (!await Js.ConfirmAsync(message)) return;
+
+        var result = await State.RemovePaymentAsync(p.Id);
+        if (!result.Found) return;
+        Toasts.Show(result.DueDateReverted
+            ? $"Pagamento excluído · vencimento voltou para {Format.ShortDate(p.DueDate, Rules.Today())}"
+            : "Pagamento excluído");
+    }
+
     private async Task PayAsync(string id)
     {
         var result = await State.MarkPaidAsync(id, Rules.Today());
@@ -209,6 +246,37 @@ else
     }
 
     // ---------------------------------------------------------------- ajustes
+
+    // ---------------------------------------------------------------- backup
+
+    private async Task BackupAsync() =>
+        await Js.DownloadAsync($"renova-backup-{Rules.Today():yyyy-MM-dd}.json", State.ExportJson());
+
+    private async Task RestoreAsync(InputFileChangeEventArgs e)
+    {
+        string text;
+        try
+        {
+            await using var stream = e.File.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
+            using var reader = new StreamReader(stream);
+            text = await reader.ReadToEndAsync();
+        }
+        catch (IOException)
+        {
+            Toasts.Error("Arquivo grande demais ou ilegível (limite de 5 MB).");
+            return;
+        }
+
+        if (!await Js.ConfirmAsync("Restaurar este backup? Todos os dados atuais serão substituídos, em todos os aparelhos.")) return;
+        var error = await State.RestoreAsync(text);
+        if (error is not null)
+        {
+            Toasts.Error(error);
+            return;
+        }
+        Close();
+        Toasts.Show("Backup restaurado");
+    }
 
     private async Task SaveRatesAsync((decimal Usd, decimal Eur) rates)
     {

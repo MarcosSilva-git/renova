@@ -38,6 +38,10 @@ public sealed class Item
     public bool AutoRenew { get; set; }
     public string PaymentUrl { get; set; } = "";
     public string Notes { get; set; } = "";
+
+    /// <summary>Arquivado: some do painel e dos totais, mas mantém o histórico.</summary>
+    public bool Archived { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
@@ -61,6 +65,9 @@ public sealed class Settings
 
     /// <summary>Valor de 1 unidade de cada moeda em reais.</summary>
     public Dictionary<string, decimal> Rates { get; set; } = new() { ["USD"] = 5.4m, ["EUR"] = 6.2m };
+
+    /// <summary>Data da cotação usada (para atualizar automaticamente uma vez por dia).</summary>
+    public DateOnly? RatesUpdatedAt { get; set; }
 }
 
 public sealed class RenovaData
@@ -93,6 +100,8 @@ public sealed record DerivedItem(
 {
     public string UrgencyClass => "u-" + Urgency.ToString().ToLowerInvariant();
 }
+
+public sealed record MonthlySpend(DateOnly Month, decimal Total);
 
 public sealed record Summary(int Count, decimal Monthly, bool MissingRate, int Within30, int Critical)
 {

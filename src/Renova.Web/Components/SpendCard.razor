@@ -1,0 +1,42 @@
+@* Gastos pagos por mês (últimos 12 meses), convertidos para reais com as cotações atuais. *@
+@{
+    var max = Months.Count == 0 ? 0 : Months.Max(m => m.Total);
+    var total = Months.Sum(m => m.Total);
+    var active = Months.Count(m => m.Total > 0);
+    var average = active == 0 ? 0 : total / active;
+    var current = new DateOnly(Today.Year, Today.Month, 1);
+}
+<section class="card spend">
+    <div class="card-head">
+        <h2>Gastos por mês</h2>
+        <div class="spend-totals mono">
+            <span><span class="muted">12 meses</span> @Format.Money(total, Catalog.BaseCurrency, 0)</span>
+            <span><span class="muted">média</span> @Format.Money(average, Catalog.BaseCurrency, 0)</span>
+        </div>
+    </div>
+    @if (total == 0)
+    {
+        <p class="muted small">Ainda não há pagamentos registrados. Use "Marcar pago" e o gráfico aparece aqui.</p>
+    }
+    else
+    {
+        <div class="spend-chart" role="img" aria-label="@($"Gastos dos últimos 12 meses, total {Format.Money(total, Catalog.BaseCurrency, 0)}")">
+            @foreach (var m in Months)
+            {
+                var pct = max == 0 ? 0 : (double)(m.Total / max) * 100;
+                var label = Format.ShortDate(m.Month, Today).Split(' ')[1];
+                <div class="spend-col @(m.Month == current ? "is-current" : "")" title="@($"{label}/{m.Month.Year}: {Format.Money(m.Total)}")">
+                    <span class="spend-value mono">@(m.Total > 0 ? Format.Money(m.Total, Catalog.BaseCurrency, 0).Replace("R$ ", "") : "")</span>
+                    <div class="spend-bar-wrap"><div class="spend-bar" style="height:@(Format.Css(Math.Max(pct, m.Total > 0 ? 3 : 0)))%"></div></div>
+                    <span class="spend-label mono">@label</span>
+                </div>
+            }
+        </div>
+        <p class="muted small">Valores pagos convertidos para R$ com as cotações atuais.</p>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public List<MonthlySpend> Months { get; set; } = [];
+    [Parameter] public DateOnly Today { get; set; }
+}

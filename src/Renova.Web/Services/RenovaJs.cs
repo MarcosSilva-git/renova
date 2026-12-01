@@ -26,6 +26,7 @@ public sealed class RenovaJs(IJSRuntime js) : IAsyncDisposable
     public ValueTask<string?> AccessSetStatusAsync(string uid, string status) => Call<string?>("accessSetStatus", uid, status);
     public ValueTask<string?> AccessRemoveAsync(string uid) => Call<string?>("accessRemove", uid);
 
+    public ValueTask DownloadAsync(string name, string text) => Call("download", name, text);
     public ValueTask RegisterShortcutsAsync() => Call("registerShortcuts");
     public ValueTask<bool> ConfirmAsync(string message) => js.InvokeAsync<bool>("confirm", message);
 

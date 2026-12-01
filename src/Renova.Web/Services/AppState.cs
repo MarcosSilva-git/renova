@@ -13,7 +13,12 @@ public enum AccessStatus { Unknown, Pending, Approved, Blocked }
 
 public sealed record AccessRequest(string Uid, string Email, string Name, string Photo, AccessStatus Status, DateTimeOffset? RequestedAt);
 
-public sealed record DashboardView(List<DerivedItem> Items, List<DerivedItem> Visible, Summary Summary);
+public sealed record DashboardView(
+    List<DerivedItem> Items,
+    List<DerivedItem> Archived,
+    List<DerivedItem> Visible,
+    Summary Summary,
+    List<MonthlySpend> Spend);
 
 public sealed record PaidResult(string Name, DateOnly NextDue, Func<Task> Undo);
 
@@ -22,7 +27,7 @@ public sealed record PaidResult(string Name, DateOnly NextDue, Func<Task> Undo);
 /// Fonte da verdade: Firestore (login Google obrigatório), sincronizado entre aparelhos.
 /// Cache local: localStorage — o app abre na hora e funciona offline. Sair da conta apaga o cache.
 /// </summary>
-public sealed class AppState(RenovaJs js)
+public sealed class AppState(RenovaJs js, RatesService rates)
 {
     private const string StorageKey = "renova:data";
     private const string LastSyncKey = "renova:lastSync";
@@ -34,6 +39,7 @@ public sealed class AppState(RenovaJs js)
     private long? _lastSync;
 
     private bool _accessListLoaded;
+    private bool _ratesChecked;
 
     public RenovaData Data { get; private set; } = RenovaData.Empty();
     public bool Loaded { get; private set; }
@@ -90,14 +96,16 @@ public sealed class AppState(RenovaJs js)
     public DashboardView BuildView(DateOnly today)
     {
         var items = Rules.DeriveAll(Data, today);
+        var archived = Rules.DeriveArchived(Data, today);
         var q = Query.Trim();
-        var visible = items
-            .Where(i => Filter == "all" || i.CategoryInfo.Key == Filter)
+        var source = Filter == "archived" ? archived : items;
+        var visible = source
+            .Where(i => Filter is "all" or "archived" || i.CategoryInfo.Key == Filter)
             .Where(i => q.Length == 0
                 || i.Item.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
                 || i.Item.Provider.Contains(q, StringComparison.OrdinalIgnoreCase))
             .ToList();
-        return new DashboardView(items, visible, Rules.Summarize(items));
+        return new DashboardView(items, archived, visible, Rules.Summarize(items), Rules.SpendByMonth(Data, today));
     }
 
     public void SetQuery(string query) { Query = query; Notify(); }
@@ -183,11 +191,57 @@ public sealed class AppState(RenovaJs js)
         }));
     }
 
-    public Task SetRatesAsync(decimal usd, decimal eur) => CommitAsync(d =>
+    public Task SetRatesAsync(decimal usd, decimal eur, DateOnly? quoteDate = null) => CommitAsync(d =>
     {
         d.Settings.Rates["USD"] = usd;
         d.Settings.Rates["EUR"] = eur;
+        d.Settings.RatesUpdatedAt = quoteDate ?? Rules.Today();
     });
+
+    /// <summary>Atualiza as cotações uma vez por dia, sozinho, depois que os dados estão em dia com a nuvem.</summary>
+    private async Task RefreshRatesIfStaleAsync()
+    {
+        if (_ratesChecked) return;
+        _ratesChecked = true;
+        if (Data.Settings.RatesUpdatedAt is { } last && last >= Rules.Today()) return;
+
+        var quote = await rates.FetchAsync();
+        if (quote is null) return;
+        var date = DateOnly.TryParse(quote.Date, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : Rules.Today();
+        await SetRatesAsync(Math.Round(quote.Usd, 4), Math.Round(quote.Eur, 4), Rules.Today() > date ? Rules.Today() : date);
+    }
+
+    /// <summary>Arquiva (some do painel e dos totais) ou reativa um item.</summary>
+    public Task SetArchivedAsync(string id, bool archived) => CommitAsync(d =>
+    {
+        var item = d.Items.Find(i => i.Id == id);
+        if (item is null) return;
+        item.Archived = archived;
+        item.UpdatedAt = DateTimeOffset.UtcNow;
+    });
+
+    /// <summary>Exclui um pagamento do histórico (voltando o vencimento, se foi o último).</summary>
+    public async Task<RemovePaymentResult> RemovePaymentAsync(string paymentId)
+    {
+        RemovePaymentResult result = new(false, false, null);
+        await CommitAsync(d => result = DataOps.RemovePayment(d, paymentId));
+        return result;
+    }
+
+    // ------------------------------------------------------------ backup
+
+    public string ExportJson() => DataSerializer.Serialize(Data);
+
+    /// <summary>Restaura um backup (substitui tudo) e envia para a nuvem. null = ok; senão, o erro.</summary>
+    public async Task<string?> RestoreAsync(string json)
+    {
+        var res = DataSerializer.Parse(json);
+        if (!res.Ok) return "Backup inválido: " + string.Join(" ", res.Errors.Take(2));
+        var data = res.Data!;
+        data.UpdatedAt = DateTimeOffset.UtcNow; // vira a versão mais nova, em todos os aparelhos
+        await ReplaceAllAsync(data);
+        return null;
+    }
 
     // ------------------------------------------------------------ nuvem (Firebase)
 
@@ -325,6 +379,7 @@ public sealed class AppState(RenovaJs js)
             if (localHasData) ScheduleCloudSave();
             else CloudStatus = CloudStatus.Synced;
             Notify();
+            _ = RefreshRatesIfStaleAsync();
             return;
         }
 
@@ -338,40 +393,31 @@ public sealed class AppState(RenovaJs js)
         }
 
         var cloud = res.Data!;
-        var cloudTicks = cloud.UpdatedAt?.UtcTicks;
-        var localTicks = Data.UpdatedAt?.UtcTicks;
-
-        if (cloudTicks == localTicks)
+        switch (SyncPlanner.Decide(Data, cloud, _lastSync))
         {
-            await SetLastSyncAsync(cloud.UpdatedAt);
-            if (_cloudCts is null || _cloudCts.IsCancellationRequested) CloudStatus = CloudStatus.Synced;
-            Notify();
-            return;
-        }
-
-        var cloudChanged = cloudTicks != _lastSync;
-        var localChanged = localHasData && localTicks != _lastSync;
-
-        if (cloudChanged && localChanged)
-        {
-            Data = DataOps.Merge(Data, cloud);
-            Data.UpdatedAt = DateTimeOffset.UtcNow;
-            await PersistLocalAsync();
-            ScheduleCloudSave();
-        }
-        else if (cloudChanged)
-        {
-            Data = cloud;
-            await PersistLocalAsync();
-            await SetLastSyncAsync(cloud.UpdatedAt);
-            CloudStatus = CloudStatus.Synced;
-        }
-        else
-        {
-            ScheduleCloudSave();
+            case SyncAction.InSync:
+                await SetLastSyncAsync(cloud.UpdatedAt);
+                if (_cloudCts is null || _cloudCts.IsCancellationRequested) CloudStatus = CloudStatus.Synced;
+                break;
+            case SyncAction.TakeCloud:
+                Data = cloud;
+                await PersistLocalAsync();
+                await SetLastSyncAsync(cloud.UpdatedAt);
+                CloudStatus = CloudStatus.Synced;
+                break;
+            case SyncAction.Merge:
+                Data = DataOps.Merge(Data, cloud);
+                Data.UpdatedAt = DateTimeOffset.UtcNow;
+                await PersistLocalAsync();
+                ScheduleCloudSave();
+                break;
+            default:
+                ScheduleCloudSave();
+                break;
         }
 
         Notify();
+        if (CloudStatus == CloudStatus.Synced) _ = RefreshRatesIfStaleAsync();
     }
 
     private void ScheduleCloudSave()

@@ -66,6 +66,7 @@
             @if (IsEdit)
             {
                 <button type="button" class="btn btn-danger" @onclick="OnDelete">Excluir</button>
+                <button type="button" class="btn btn-ghost" @onclick="OnToggleArchive">@(Item!.Archived ? "Reativar" : "Arquivar")</button>
             }
             <div class="spacer"></div>
             <button type="button" class="btn btn-ghost" @onclick="OnClose">Cancelar</button>
@@ -82,6 +83,7 @@
     [Parameter] public DateOnly Today { get; set; }
     [Parameter] public EventCallback<Item> OnSave { get; set; }
     [Parameter] public EventCallback OnDelete { get; set; }
+    [Parameter] public EventCallback OnToggleArchive { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
     private bool IsEdit => Item is not null;

@@ -12,6 +12,10 @@ const FIREBASE_CONFIG = {
   appId: '1:323395812573:web:41d8503a2dd72dc91caf34',
 };
 
+// App Check (reCAPTCHA v3): impede que a configuração pública seja usada fora deste site.
+// Deixe vazio até registrar o site no reCAPTCHA e no Firebase (veja o README, seção App Check).
+const APP_CHECK_SITE_KEY = '';
+
 // Administrador: aprova os outros acessos. Precisa ser o mesmo e-mail de firestore.rules
 // (aqui só decide o que a tela mostra; quem garante a segurança são as regras).
 const ADMIN_EMAIL = 'marcosjoseoliveira.mj@gmail.com';
@@ -24,6 +28,20 @@ export function storageGet(key) {
 
 export function storageSet(key, value) {
   try { localStorage.setItem(key, value); return true; } catch { return false; }
+}
+
+// ---------- backup ----------
+
+export function download(name, text) {
+  const blob = new Blob([text], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // ---------- atalhos ----------
@@ -95,6 +113,17 @@ export async function cloudInit(dotnet) {
       import(`${base}/firebase-firestore.js`),
     ]);
     const app = appMod.initializeApp(FIREBASE_CONFIG);
+    if (APP_CHECK_SITE_KEY) {
+      try {
+        const acMod = await import(`${base}/firebase-app-check.js`);
+        acMod.initializeAppCheck(app, {
+          provider: new acMod.ReCaptchaV3Provider(APP_CHECK_SITE_KEY),
+          isTokenAutoRefreshEnabled: true,
+        });
+      } catch (err) {
+        console.error('[renova] App Check', err);
+      }
+    }
     const auth = authMod.getAuth(app);
     let db;
     try {

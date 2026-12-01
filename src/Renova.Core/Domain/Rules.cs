@@ -45,12 +45,38 @@ public static class Rules
             Math.Clamp(progress, 0, 100));
     }
 
+    /// <summary>Itens ativos (não arquivados), do vencimento mais próximo ao mais distante.</summary>
     public static List<DerivedItem> DeriveAll(RenovaData data, DateOnly today) =>
         data.Items
+            .Where(i => !i.Archived)
             .Select(i => Derive(i, data.Settings, today))
             .OrderBy(d => d.Days)
             .ThenBy(d => d.Item.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
+
+    public static List<DerivedItem> DeriveArchived(RenovaData data, DateOnly today) =>
+        data.Items
+            .Where(i => i.Archived)
+            .Select(i => Derive(i, data.Settings, today))
+            .OrderBy(d => d.Item.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+    /// <summary>Total pago por mês (em reais, com as cotações atuais) nos últimos <paramref name="months"/> meses.</summary>
+    public static List<MonthlySpend> SpendByMonth(RenovaData data, DateOnly today, int months = 12)
+    {
+        var first = new DateOnly(today.Year, today.Month, 1).AddMonths(-(months - 1));
+        var result = new List<MonthlySpend>(months);
+        for (var i = 0; i < months; i++)
+        {
+            var start = first.AddMonths(i);
+            var end = start.AddMonths(1);
+            var total = data.Payments
+                .Where(p => p.Date >= start && p.Date < end)
+                .Sum(p => p.Amount * (RateFor(p.Currency, data.Settings) ?? 0));
+            result.Add(new MonthlySpend(start, total));
+        }
+        return result;
+    }
 
     public static Summary Summarize(IReadOnlyCollection<DerivedItem> items) => new(
         items.Count,

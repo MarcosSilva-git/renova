@@ -5,6 +5,8 @@
         var n = Items.Count(i => i.Item.Category == cat.Category);
         if (n > 0) tabs.Add((cat.Key, cat.Label, n));
     }
+    if (Archived.Count > 0) tabs.Add(("archived", "Arquivados", Archived.Count));
+    var showingArchived = Filter == "archived";
 }
 <section class="card list">
     <div class="card-head pad">
@@ -43,7 +45,16 @@
                     <span class="mono small muted">@Format.ShortDate(it.NextDue, Today)</span>
                 </div>
                 <div class="cell-actions">
-                    @if (!string.IsNullOrEmpty(it.PaymentUrl))
+                    @if (showingArchived)
+                    {
+                        <button type="button" class="btn btn-ghost btn-icon" aria-label="@($"Editar {it.Name}")" title="Editar" @onclick="() => OnEdit.InvokeAsync(it.Id)">
+                            <Icon Name="edit" Size="15" />
+                        </button>
+                        <button type="button" class="btn btn-ghost btn-sm" @onclick="() => OnUnarchive.InvokeAsync(it.Id)">Reativar</button>
+                    }
+                    else
+                    {
+                    if (!string.IsNullOrEmpty(it.PaymentUrl))
                     {
                         <a class="btn btn-ghost btn-icon" href="@it.PaymentUrl" target="_blank" rel="noopener noreferrer"
                            aria-label="@($"Pagar {it.Name} no site do fornecedor")" title="Abrir site de pagamento">
@@ -54,6 +65,7 @@
                         <Icon Name="edit" Size="15" />
                     </button>
                     <button type="button" class="btn btn-ghost btn-sm" @onclick="() => OnPay.InvokeAsync(it.Id)">Marcar pago</button>
+                    }
                 </div>
             </div>
         }
@@ -67,6 +79,8 @@
 @code {
     [Parameter, EditorRequired] public List<DerivedItem> Items { get; set; } = [];
     [Parameter, EditorRequired] public List<DerivedItem> Visible { get; set; } = [];
+    [Parameter] public List<DerivedItem> Archived { get; set; } = [];
+    [Parameter] public EventCallback<string> OnUnarchive { get; set; }
     [Parameter] public string Filter { get; set; } = "all";
     [Parameter] public string Query { get; set; } = "";
     [Parameter] public DateOnly Today { get; set; }
@@ -74,5 +88,7 @@
     [Parameter] public EventCallback<string> OnPay { get; set; }
     [Parameter] public EventCallback<string> OnEdit { get; set; }
 
-    private string EmptyMessage => string.IsNullOrWhiteSpace(Query) ? "Nenhum item nesta categoria." : $"Nenhum item para \"{Query}\".";
+    private string EmptyMessage => !string.IsNullOrWhiteSpace(Query)
+        ? $"Nenhum item para \"{Query}\"."
+        : Items.Count == 0 ? "Nenhum item ativo. Cadastre um novo ou reative um arquivado." : "Nenhum item nesta categoria.";
 }

@@ -20,6 +20,7 @@ public sealed class RawData
 public sealed class RawSettings
 {
     public Dictionary<string, decimal>? Rates { get; set; }
+    public string? RatesUpdatedAt { get; set; }
 }
 
 public sealed class RawItem
@@ -35,6 +36,7 @@ public sealed class RawItem
     public bool? AutoRenew { get; set; }
     public string? PaymentUrl { get; set; }
     public string? Notes { get; set; }
+    public bool? Archived { get; set; }
     public DateTimeOffset? CreatedAt { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
 }
@@ -123,6 +125,7 @@ public static class DataSerializer
                 AutoRenew = it.AutoRenew ?? false,
                 PaymentUrl = Urls.Safe(it.PaymentUrl),
                 Notes = it.Notes ?? "",
+                Archived = it.Archived ?? false,
                 CreatedAt = it.CreatedAt ?? now,
                 UpdatedAt = it.UpdatedAt ?? now,
             });
@@ -151,6 +154,8 @@ public static class DataSerializer
             if (upper != Catalog.BaseCurrency && Catalog.Currencies.Contains(upper) && rate > 0)
                 data.Settings.Rates[upper] = rate;
         }
+
+        if (TryParseDate(raw.Settings?.RatesUpdatedAt, out var ratesDate)) data.Settings.RatesUpdatedAt = ratesDate;
 
         return new ImportResult(true, data, []);
     }

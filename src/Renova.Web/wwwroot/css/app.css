@@ -351,3 +351,24 @@ label.btn { position: relative; }
   background: var(--surface); font-size: 12px; font-weight: 500; white-space: nowrap; cursor: default;
 }
 @media (max-width: 600px) { .sync-pill span { display: none; } .sync-pill { padding: 0 9px; } }
+
+/* ---------- gastos por mês ---------- */
+.spend { padding: 22px 28px 18px; display: flex; flex-direction: column; gap: 14px; }
+.spend-totals { display: flex; gap: 16px; font-size: 13px; }
+.spend-totals .muted { margin-right: 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+.spend-chart { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; height: 170px; align-items: end; }
+.spend-col { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; min-width: 0; }
+.spend-value { font-size: 10px; color: var(--muted); height: 14px; white-space: nowrap; }
+.spend-bar-wrap { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.spend-bar { width: min(100%, 36px); border-radius: 6px 6px 2px 2px; background: #2A2F37; transition: height .3s ease; }
+.spend-col:hover .spend-bar { background: #3A404A; }
+.spend-col.is-current .spend-bar { background: var(--accent); }
+.spend-col.is-current .spend-value, .spend-col.is-current .spend-label { color: var(--text); }
+.spend-label { font-size: 11px; color: var(--faint); }
+@media (max-width: 600px) { .spend { padding: 18px; } .spend-value { display: none; } .spend-chart { gap: 4px; } }
+
+/* ---------- pequenos ajustes ---------- */
+.history-end { display: flex; align-items: center; gap: 6px; }
+.btn-icon-sm { width: 32px; height: 32px; }
+.history-end .btn-icon-sm:hover { color: var(--red); }
+.row-actions-tight { display: flex; gap: 8px; flex: none; }

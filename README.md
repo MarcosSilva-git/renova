@@ -13,6 +13,12 @@ Controle pessoal de assinaturas e vencimentos (domínios, VPS, softwares, servi�
 - Filtro por categoria e busca (⌘K / Ctrl+K)
 - Tela de login com Google e sincronização entre aparelhos (Firebase)
 - Controle de acesso: outras contas pedem acesso e o administrador aprova, recusa ou bloqueia na tela **Acessos**
+- Arquivar itens (some do painel e dos totais, mantém o histórico) e reativar depois
+- Histórico de pagamentos com exclusão (o último pagamento de um item volta o vencimento)
+- Gráfico de gastos pagos por mês (últimos 12 meses)
+- Cotação de USD/EUR atualizada sozinha uma vez por dia
+- Backup: baixar e restaurar um `.json` em Ajustes
+- PWA: instalável no celular/computador, abre offline
 - Responsivo
 
 ## Onde ficam os dados
@@ -36,6 +42,16 @@ Controle pessoal de assinaturas e vencimentos (domínios, VPS, softwares, servi�
 1. Authentication → Método de login → **Google** ativado.
 2. Authentication → Configurações → Domínios autorizados → `renova.katiauman.com.br` (o `localhost` já vem liberado).
 3. Firestore Database (edição Standard, banco `(default)`) com as regras de `firestore.rules`.
+
+### App Check (opcional, recomendado)
+
+Impede que a configuração pública do Firebase seja usada fora do site:
+
+1. Crie uma chave **reCAPTCHA v3** em https://www.google.com/recaptcha/admin com o domínio `renova.katiauman.com.br`
+   (e `localhost` para testes).
+2. No Firebase: **App Check → Apps → renova-web → reCAPTCHA v3**, cole a *chave secreta* e salve.
+3. Em `src/Renova.Web/wwwroot/js/renova.js`, preencha `APP_CHECK_SITE_KEY` com a *chave do site* e publique.
+4. Depois de conferir as métricas no App Check por alguns dias, clique em **Aplicar** (enforce) para o Firestore.
 
 ## Rodando
 
@@ -69,10 +85,12 @@ src/
     Catalog.cs                 categorias, ciclos, moedas
     Domain/Rules.cs            vencimento, urgência, custo mensal, monograma
     Domain/Format.cs           R$ 1.234,56 e "05 dez" (pt-BR feito à mão)
-    Domain/DataOps.cs          mescla e dados de exemplo
+    Domain/DataOps.cs          mescla, exclusão de pagamento e dados de exemplo
+    Domain/Sync.cs             decisão de sincronização (local × nuvem), testada
     Serialization/             leitura/validação do JSON (System.Text.Json com source generation)
   Renova.Web/                  Blazor WebAssembly
     Pages/Home.razor           a tela e os fluxos de login/sincronização
+    wwwroot/service-worker*.js PWA (cache dos arquivos para abrir offline)
     Components/                Hero, KPIs, linha do tempo, lista, diálogos, toasts
     Services/AppState.cs       estado, cache local e sincronização com o Firestore
     Services/RenovaJs.cs       ponte para wwwroot/js/renova.js

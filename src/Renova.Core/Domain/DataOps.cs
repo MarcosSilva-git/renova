@@ -28,6 +28,25 @@ public static class DataOps
         };
     }
 
+    /// <summary>
+    /// Exclui um pagamento. Se ele foi o que avançou o vencimento atual do item
+    /// (vencimento atual = vencimento pago + 1 ciclo), volta o item para aquele vencimento.
+    /// </summary>
+    public static RemovePaymentResult RemovePayment(RenovaData data, string paymentId)
+    {
+        var payment = data.Payments.Find(p => p.Id == paymentId);
+        if (payment is null) return new RemovePaymentResult(false, false, null);
+
+        data.Payments.Remove(payment);
+        var item = data.Items.Find(i => i.Id == payment.ItemId);
+        if (item is null || item.NextDue != Rules.NextDue(payment.DueDate, item.Cycle))
+            return new RemovePaymentResult(true, false, payment);
+
+        item.NextDue = payment.DueDate;
+        item.UpdatedAt = DateTimeOffset.UtcNow;
+        return new RemovePaymentResult(true, true, payment);
+    }
+
     public static RenovaData Sample(DateOnly today)
     {
         var now = DateTimeOffset.UtcNow;
@@ -62,3 +81,5 @@ public static class DataOps
         };
     }
 }
+
+public sealed record RemovePaymentResult(bool Found, bool DueDateReverted, Payment? Payment);

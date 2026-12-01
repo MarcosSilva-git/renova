@@ -13,6 +13,25 @@
     {
         <p class="muted small">@_status</p>
     }
+    @if (RatesUpdatedAt is { } ratesDate)
+    {
+        <p class="muted small">Cotação atualizada sozinha uma vez por dia · última: @ratesDate.ToString("dd/MM/yyyy")</p>
+    }
+
+    <hr />
+    <div class="danger-zone">
+        <div class="stack">
+            <strong>Backup</strong>
+            <span class="muted small">Uma cópia .json de todos os dados, para guardar ou restaurar.</span>
+        </div>
+        <div class="row-actions-tight">
+            <label class="btn btn-ghost">
+                Restaurar
+                <InputFile class="visually-hidden" accept=".json,application/json" OnChange="OnRestore" />
+            </label>
+            <button type="button" class="btn btn-ghost" @onclick="OnBackup"><Icon Name="download" Size="14" Stroke="2.2" />Baixar</button>
+        </div>
+    </div>
 
     @if (Email is not null)
     {
@@ -42,6 +61,9 @@
     [Parameter, EditorRequired] public Settings Settings { get; set; } = default!;
     [Parameter] public EventCallback<(decimal Usd, decimal Eur)> OnSave { get; set; }
     [Parameter] public string? Email { get; set; }
+    [Parameter] public DateOnly? RatesUpdatedAt { get; set; }
+    [Parameter] public EventCallback OnBackup { get; set; }
+    [Parameter] public EventCallback<InputFileChangeEventArgs> OnRestore { get; set; }
     [Parameter] public EventCallback OnSignOut { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 

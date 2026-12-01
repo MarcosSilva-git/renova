@@ -23,15 +23,24 @@
                         <strong>@(string.IsNullOrWhiteSpace(p.ItemName) ? "Item removido" : p.ItemName)</strong>
                         <span class="muted small mono">pago @Format.ShortDate(p.Date, Today) · venc. @Format.ShortDate(p.DueDate, Today)</span>
                     </div>
-                    <span class="mono">@Format.Money(p.Amount, p.Currency)</span>
+                    <div class="history-end">
+                        <span class="mono">@Format.Money(p.Amount, p.Currency)</span>
+                        <button type="button" class="btn btn-ghost btn-icon btn-icon-sm" title="Excluir pagamento"
+                                aria-label="@($"Excluir pagamento de {p.ItemName} em {Format.ShortDate(p.Date, Today)}")"
+                                @onclick="() => OnDelete.InvokeAsync(p)">
+                            <Icon Name="trash" Size="14" />
+                        </button>
+                    </div>
                 </li>
             }
         </ul>
+        <p class="muted small">Excluir o pagamento mais recente de um item também volta o vencimento dele.</p>
     }
 </Modal>
 
 @code {
     [Parameter, EditorRequired] public RenovaData Data { get; set; } = default!;
     [Parameter] public DateOnly Today { get; set; }
+    [Parameter] public EventCallback<Payment> OnDelete { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 }
