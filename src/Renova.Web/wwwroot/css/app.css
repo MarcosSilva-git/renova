@@ -344,3 +344,10 @@ label.btn { position: relative; }
   .access-list li { flex-wrap: wrap; }
   .access-actions { width: 100%; justify-content: flex-end; }
 }
+
+/* ---------- status de sincronização no topo ---------- */
+.sync-pill {
+  height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface); font-size: 12px; font-weight: 500; white-space: nowrap; cursor: default;
+}
+@media (max-width: 600px) { .sync-pill span { display: none; } .sync-pill { padding: 0 9px; } }

@@ -14,6 +14,18 @@
         <p class="muted small">@_status</p>
     }
 
+    @if (Email is not null)
+    {
+        <hr />
+        <div class="danger-zone">
+            <div class="stack">
+                <strong>Conta</strong>
+                <span class="muted small ellipsis">@Email</span>
+            </div>
+            <button type="button" class="btn btn-ghost" @onclick="OnSignOut">Sair da conta</button>
+        </div>
+    }
+
     <footer class="dialog-foot">
         <div class="spacer"></div>
         <button type="button" class="btn btn-ghost" @onclick="OnClose">Cancelar</button>
@@ -29,6 +41,8 @@
 
     [Parameter, EditorRequired] public Settings Settings { get; set; } = default!;
     [Parameter] public EventCallback<(decimal Usd, decimal Eur)> OnSave { get; set; }
+    [Parameter] public string? Email { get; set; }
+    [Parameter] public EventCallback OnSignOut { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
     private bool Valid => _usd > 0 && _eur > 0;

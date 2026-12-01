@@ -28,6 +28,7 @@ else
             <span class="brand-mark" aria-hidden="true"><Icon Name="logo" Size="16" Stroke="2.4" /></span>
             Renova
         </a>
+        <SyncStatus Status="State.CloudStatus" Email="@State.CloudEmail" Error="@State.CloudError" />
         <div class="spacer"></div>
         <label class="search">
             <Icon Name="search" Size="15" />
@@ -74,7 +75,6 @@ else
                            OnFilter="State.SetFilter" OnPay="PayAsync" OnEdit="EditItem" />
                 <aside class="aside">
                     <CategoryCard Items="view.Items" />
-                    <CloudCard Status="State.CloudStatus" Email="@State.CloudEmail" Error="@State.CloudError" OnSignOut="SignOutAsync" />
                 </aside>
             </div>
         }
@@ -86,7 +86,7 @@ else
             <ItemDialog Item="_editing" Today="today" OnSave="SaveItemAsync" OnDelete="DeleteItemAsync" OnClose="Close" />
             break;
         case Dialog.Settings:
-            <SettingsDialog Settings="State.Data.Settings" OnSave="SaveRatesAsync" OnClose="Close" />
+            <SettingsDialog Settings="State.Data.Settings" Email="@State.CloudEmail" OnSave="SaveRatesAsync" OnSignOut="SignOutAsync" OnClose="Close" />
             break;
         case Dialog.Access:
             <AccessDialog Requests="State.AccessRequests" Today="today" OnSetStatus="State.SetAccessAsync"

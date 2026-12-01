@@ -1,0 +1,22 @@
+@* Indicador de sincronização ao lado da logo. Detalhes (conta ou erro) ficam no title. *@
+@{
+    var (tone, label) = Status switch
+    {
+        CloudStatus.Synced => ("ok", "Sincronizado"),
+        CloudStatus.Syncing => ("soon", "Sincronizando…"),
+        CloudStatus.Connecting => ("muted", "Conectando…"),
+        CloudStatus.Error => ("critical", "Erro ao sincronizar"),
+        CloudStatus.Unavailable => ("muted", "Offline"),
+        _ => ("muted", "Desconectado"),
+    };
+    var detail = Error ?? Email;
+}
+<span class="sync-pill status s-@tone" role="status" title="@detail">
+    <i class="dot"></i><span>@label</span>
+</span>
+
+@code {
+    [Parameter] public CloudStatus Status { get; set; }
+    [Parameter] public string? Email { get; set; }
+    [Parameter] public string? Error { get; set; }
+}
