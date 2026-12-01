@@ -144,6 +144,12 @@ public sealed record DerivedItem(
 
 public sealed record MonthlySpend(DateOnly Month, decimal Total);
 
+/// <summary>Mês corrente: quanto ainda falta pagar (vence até o fim do mês, inclusive atrasados) e quanto já foi pago.</summary>
+/// <param name="Remaining">Minha parte do que ainda vence neste mês (valor da cobrança, em reais).</param>
+/// <param name="Count">Quantos itens compõem o que falta.</param>
+/// <param name="Paid">Minha parte do que já paguei neste mês.</param>
+public sealed record MonthToPay(DateOnly Month, decimal Remaining, int Count, decimal Paid, bool MissingRate);
+
 /// <param name="Monthly">Meu custo mensal (só a minha parte).</param>
 /// <param name="FullMonthly">Valor mensal de todos os itens, incluindo a parte dos outros.</param>
 public sealed record Summary(int Count, decimal Monthly, decimal FullMonthly, bool MissingRate, int Within30, int Critical)

@@ -18,7 +18,8 @@ public sealed record DashboardView(
     List<DerivedItem> Archived,
     List<DerivedItem> Visible,
     Summary Summary,
-    List<MonthlySpend> Spend);
+    List<MonthlySpend> Spend,
+    MonthToPay ToPay);
 
 /// <summary>Fornecedor já usado: nome como foi digitado, último link de pagamento e categoria.</summary>
 public sealed record ProviderHint(string Name, string PaymentUrl, string Category);
@@ -108,7 +109,8 @@ public sealed class AppState(RenovaJs js, RatesService rates)
                 || i.Item.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
                 || i.Item.Provider.Contains(q, StringComparison.OrdinalIgnoreCase))
             .ToList();
-        return new DashboardView(items, archived, visible, Rules.Summarize(items), Rules.SpendByMonth(Data, today));
+        return new DashboardView(items, archived, visible, Rules.Summarize(items), Rules.SpendByMonth(Data, today),
+            Rules.ToPayThisMonth(Data, today));
     }
 
     /// <summary>Fornecedores distintos já cadastrados (inclui arquivados), do mais usado ao menos usado.</summary>

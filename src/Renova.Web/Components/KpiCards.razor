@@ -1,4 +1,11 @@
 <div class="kpis">
+    <div class="card kpi kpi-highlight">
+        <div>
+            <span class="muted">Falta pagar em @MonthName</span>
+            <strong class="mono">@Format.Money(ToPay.Remaining, Catalog.BaseCurrency, 0)</strong>
+        </div>
+        <span class="tag mono" title="Vencimentos até o fim do mês (atrasados incluídos), só a sua parte. Já pago este mês: @Format.Money(ToPay.Paid)">@ToPayTag</span>
+    </div>
     <div class="card kpi">
         <div><span class="muted">Custo mensal</span><strong class="mono">@Format.Money(Summary.Monthly, Catalog.BaseCurrency, 0)</strong></div>
         <span class="tag mono" title="Só a sua parte: itens divididos contam a sua fração e os pagos por outra pessoa não entram.">@MonthlyTag</span>
@@ -22,6 +29,17 @@
 
 @code {
     [Parameter, EditorRequired] public Summary Summary { get; set; } = default!;
+    [Parameter, EditorRequired] public MonthToPay ToPay { get; set; } = default!;
+
+    private static readonly string[] Months =
+        ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+    private string MonthName => Months[ToPay.Month.Month - 1];
+
+    private string ToPayTag =>
+        ToPay.MissingRate ? "cotação faltando"
+        : ToPay.Count == 0 ? (ToPay.Paid > 0 ? $"tudo pago · {Format.Money(ToPay.Paid, Catalog.BaseCurrency, 0)}" : "nada a pagar")
+        : $"{ToPay.Count} {(ToPay.Count == 1 ? "item" : "itens")} · pago {Format.Money(ToPay.Paid, Catalog.BaseCurrency, 0)}";
 
     private string MonthlyTag =>
         Summary.MissingRate ? "cotação faltando"

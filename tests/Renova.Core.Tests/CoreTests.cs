@@ -176,3 +176,39 @@ public class BimonthlyTests
         Assert.Equal(Cycle.Bimonthly, DataSerializer.Parse(json).Data!.Items[0].Cycle);
     }
 }
+
+public class MonthToPayTests
+{
+    [Fact]
+    public void Falta_pagar_no_mes_conta_atrasados_e_so_a_minha_parte()
+    {
+        var today = new DateOnly(2026, 12, 15);
+        var data = new RenovaData
+        {
+            Settings = new Settings { Rates = new() { ["USD"] = 5m } },
+            Items =
+            [
+                new() { Id = "atrasado", Amount = 10, Currency = "BRL", NextDue = new DateOnly(2026, 12, 3) },
+                new() { Id = "dominio", Amount = 40, Currency = "BRL", Cycle = Cycle.Yearly, NextDue = new DateOnly(2026, 12, 31) },
+                new() { Id = "yt", Amount = 60, Currency = "BRL", NextDue = new DateOnly(2026, 12, 20), Share = ShareMode.Split, SplitCount = 4 },
+                new() { Id = "github", Amount = 4, Currency = "USD", NextDue = new DateOnly(2026, 12, 19) },
+                new() { Id = "heloisa", Amount = 50, Currency = "BRL", NextDue = new DateOnly(2026, 12, 18), Share = ShareMode.Others },
+                new() { Id = "janeiro", Amount = 99, Currency = "BRL", NextDue = new DateOnly(2027, 1, 1) },
+                new() { Id = "arquivado", Amount = 99, Currency = "BRL", NextDue = new DateOnly(2026, 12, 20), Archived = true },
+            ],
+            Payments =
+            [
+                new() { Id = "p1", Date = new DateOnly(2026, 12, 2), Amount = 100, Currency = "BRL" },
+                new() { Id = "p2", Date = new DateOnly(2026, 12, 5), Amount = 60, Currency = "BRL", MyShare = 0.25m },
+                new() { Id = "p3", Date = new DateOnly(2026, 11, 30), Amount = 500, Currency = "BRL" },
+            ],
+        };
+
+        var m = Rules.ToPayThisMonth(data, today);
+
+        Assert.Equal(10 + 40 + 15 + 20, m.Remaining); // atrasado + domínio inteiro + 1/4 do YouTube + US$ 4
+        Assert.Equal(4, m.Count);
+        Assert.Equal(115m, m.Paid);
+        Assert.False(m.MissingRate);
+    }
+}

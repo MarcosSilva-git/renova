@@ -78,6 +78,27 @@ public static class Rules
         return result;
     }
 
+    /// <summary>
+    /// O que falta pagar no mês de hoje: itens ativos com vencimento até o último dia do mês (atrasados incluídos),
+    /// pelo valor da cobrança (não o equivalente mensal), só a minha parte, convertido para reais.
+    /// </summary>
+    public static MonthToPay ToPayThisMonth(RenovaData data, DateOnly today)
+    {
+        var start = new DateOnly(today.Year, today.Month, 1);
+        var end = start.AddMonths(1).AddDays(-1);
+
+        var due = data.Items
+            .Where(i => !i.Archived && i.NextDue <= end && i.MyShare > 0)
+            .ToList();
+        var missingRate = due.Any(i => RateFor(i.Currency, data.Settings) is null);
+        var remaining = due.Sum(i => i.Amount * i.MyShare * (RateFor(i.Currency, data.Settings) ?? 0));
+        var paid = data.Payments
+            .Where(p => p.Date >= start && p.Date <= end)
+            .Sum(p => p.Amount * p.MyShare * (RateFor(p.Currency, data.Settings) ?? 0));
+
+        return new MonthToPay(start, remaining, due.Count, paid, missingRate);
+    }
+
     public static Summary Summarize(IReadOnlyCollection<DerivedItem> items) => new(
         items.Count,
         items.Sum(i => i.MyMonthly ?? 0),
