@@ -59,6 +59,7 @@
                 };
                 panel.addEventListener('keydown', onKey);
                 stack.push({ panel: panel, previous: previous, onKey: onKey });
+                panel.focus(); // só depois de guardar quem tinha o foco antes
             }
             function release() {
                 var t = stack.pop();

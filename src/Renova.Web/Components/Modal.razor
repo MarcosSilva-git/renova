@@ -27,7 +27,7 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
-        await _panel.FocusAsync();
+        // o trap guarda quem tinha o foco (o botão que abriu) e só então foca o diálogo
         await JS.InvokeVoidAsync("renovaFocus.trap", _panel);
     }
 
