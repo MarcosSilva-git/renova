@@ -102,7 +102,8 @@ else
                           OnRemove="State.RemoveAccessAsync" OnError="Toasts.Error" OnClose="Close" />
             break;
         case Dialog.History:
-            <HistoryDialog Data="State.Data" Today="today" OnDelete="DeletePaymentAsync" OnClose="Close" />
+            <HistoryDialog Data="State.Data" Today="today" OnDelete="DeletePaymentAsync" OnUpdate="State.UpdatePaymentAsync"
+                           OnError="Toasts.Error" OnClose="Close" />
             break;
     }
 }

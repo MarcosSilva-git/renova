@@ -40,6 +40,12 @@
                 </div>
                 <span class="mono cell-price">
                     @Format.Money(it.Amount, it.Currency)<span class="muted">@d.CycleInfo.Suffix</span>
+                    @if (RecentChange(it) is { } change)
+                    {
+                        <span class="my-part price-change" title="@($"Reajuste em {Format.ShortDate(change.Date, Today)}: {Format.PriceChange(change)}")">
+                            @(change.Percent is { } pct ? Format.Percent(pct) : "reajuste") em @Format.ShortDate(change.Date, Today)
+                        </span>
+                    }
                     @if (it.Share == ShareMode.Split)
                     {
                         <span class="my-part">sua parte @Format.Money(it.Amount * it.MyShare, it.Currency) · ÷@it.SplitCount</span>
@@ -98,6 +104,10 @@
     [Parameter] public EventCallback<string> OnFilter { get; set; }
     [Parameter] public EventCallback<string> OnPay { get; set; }
     [Parameter] public EventCallback<string> OnEdit { get; set; }
+
+    /// <summary>Reajuste dos últimos 90 dias, para mostrar na lista.</summary>
+    private PriceChange? RecentChange(Item it) =>
+        it.PriceHistory.Count > 0 && it.PriceHistory[^1].Date >= Today.AddDays(-90) ? it.PriceHistory[^1] : null;
 
     private string EmptyMessage => !string.IsNullOrWhiteSpace(Query)
         ? $"Nenhum item para \"{Query}\"."

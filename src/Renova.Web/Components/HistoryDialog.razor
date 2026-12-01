@@ -19,6 +19,28 @@
             @foreach (var p in Data.Payments.OrderByDescending(x => x.Date))
             {
                 <li @key="p.Id">
+                    @if (_editingId == p.Id)
+                    {
+                        <form class="history-edit" @onsubmit="() => SaveAsync(p)" @onsubmit:preventDefault="true">
+                            <strong class="ellipsis">@(string.IsNullOrWhiteSpace(p.ItemName) ? "Item removido" : p.ItemName)</strong>
+                            <div class="history-edit-fields">
+                                <label class="field">
+                                    Pago em
+                                    <input type="date" @bind="_editDate" required />
+                                </label>
+                                <label class="field">
+                                    Valor (@Format.Symbol(p.Currency))
+                                    <input type="number" class="no-spin" step="0.01" min="0" inputmode="decimal" @bind="_editAmount" required />
+                                </label>
+                            </div>
+                            <div class="history-edit-actions">
+                                <button type="button" class="btn btn-ghost btn-sm" @onclick="CancelEdit">Cancelar</button>
+                                <button type="submit" class="btn btn-primary btn-sm" disabled="@(_saving || _editAmount is null)">Salvar</button>
+                            </div>
+                        </form>
+                    }
+                    else
+                    {
                     <div class="stack">
                         <strong>@(string.IsNullOrWhiteSpace(p.ItemName) ? "Item removido" : p.ItemName)</strong>
                         <span class="muted small mono">pago @Format.ShortDate(p.Date, Today) · venc. @Format.ShortDate(p.DueDate, Today)</span>
@@ -31,16 +53,22 @@
                                 <span class="my-part">@(p.MyShare == 0 ? "não é seu custo" : $"sua parte {Format.Money(p.Amount * p.MyShare, p.Currency)}")</span>
                             }
                         </span>
-                        <button type="button" class="btn btn-ghost btn-icon btn-icon-sm" title="Excluir pagamento"
+                        <button type="button" class="btn btn-ghost btn-icon btn-icon-sm" title="Editar pagamento"
+                                aria-label="@($"Editar pagamento de {p.ItemName} em {Format.ShortDate(p.Date, Today)}")"
+                                @onclick="() => StartEdit(p)">
+                            <Icon Name="edit" Size="14" />
+                        </button>
+                        <button type="button" class="btn btn-ghost btn-icon btn-icon-sm btn-delete" title="Excluir pagamento"
                                 aria-label="@($"Excluir pagamento de {p.ItemName} em {Format.ShortDate(p.Date, Today)}")"
                                 @onclick="() => OnDelete.InvokeAsync(p)">
                             <Icon Name="trash" Size="14" />
                         </button>
                     </div>
+                    }
                 </li>
             }
         </ul>
-        <p class="muted small">Excluir o pagamento mais recente de um item também volta o vencimento dele.</p>
+        <p class="muted small">Editar muda só o registro do pagamento. Excluir o pagamento mais recente de um item também volta o vencimento dele.</p>
     }
 </Modal>
 
@@ -48,5 +76,39 @@
     [Parameter, EditorRequired] public RenovaData Data { get; set; } = default!;
     [Parameter] public DateOnly Today { get; set; }
     [Parameter] public EventCallback<Payment> OnDelete { get; set; }
+
+    /// <summary>(id, data, valor) → null se salvou; senão, a mensagem de erro.</summary>
+    [Parameter] public Func<string, DateOnly, decimal, Task<string?>>? OnUpdate { get; set; }
+    [Parameter] public EventCallback<string> OnError { get; set; }
+
+    private string? _editingId;
+    private DateOnly _editDate;
+    private decimal? _editAmount;
+    private bool _saving;
+
+    private void StartEdit(Payment p)
+    {
+        _editingId = p.Id;
+        _editDate = p.Date;
+        _editAmount = p.Amount;
+    }
+
+    private void CancelEdit() => _editingId = null;
+
+    private async Task SaveAsync(Payment p)
+    {
+        if (OnUpdate is null || _editAmount is null) return;
+        _saving = true;
+        try
+        {
+            var error = await OnUpdate(p.Id, _editDate, _editAmount.Value);
+            if (error is null) _editingId = null;
+            else await OnError.InvokeAsync(error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
     [Parameter] public EventCallback OnClose { get; set; }
 }

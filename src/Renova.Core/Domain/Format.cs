@@ -44,6 +44,17 @@ public static class Format
         _ => $"{days} dias",
     };
 
+    /// <summary>12.5 → "+12,5%"; -3 → "−3%".</summary>
+    public static string Percent(decimal value)
+    {
+        var text = Math.Abs(value).ToString("0.#", CultureInfo.InvariantCulture).Replace('.', ',');
+        return (value > 0 ? "+" : value < 0 ? "−" : "") + text + "%";
+    }
+
+    /// <summary>Descrição curta de um reajuste: "R$ 39,90 → R$ 44,90 (+12,5%)".</summary>
+    public static string PriceChange(Models.PriceChange c) =>
+        $"{Money(c.FromAmount, c.FromCurrency)} → {Money(c.ToAmount, c.ToCurrency)}" + (c.Percent is { } p ? $" ({Percent(p)})" : "");
+
     /// <summary>Número com ponto decimal, para usar em CSS (left: 12.5%).</summary>
     public static string Css(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 }

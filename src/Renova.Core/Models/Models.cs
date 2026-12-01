@@ -56,6 +56,9 @@ public sealed class Item
     /// <summary>Com quem divido ou quem paga (texto livre, ex.: "Heloísa").</summary>
     public string SharedWith { get; set; } = "";
 
+    /// <summary>Reajustes de preço, do mais antigo ao mais recente.</summary>
+    public List<PriceChange> PriceHistory { get; set; } = [];
+
     /// <summary>Fração do valor que é meu custo: 1, 1/N ou 0.</summary>
     [JsonIgnore]
     public decimal MyShare => Share switch
@@ -68,7 +71,28 @@ public sealed class Item
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
-    public Item Clone() => (Item)MemberwiseClone();
+    public Item Clone()
+    {
+        var copy = (Item)MemberwiseClone();
+        copy.PriceHistory = [.. PriceHistory];
+        return copy;
+    }
+}
+
+/// <summary>Um reajuste: o valor passou de From para To nesta data.</summary>
+public sealed class PriceChange
+{
+    public DateOnly Date { get; set; }
+    public decimal FromAmount { get; set; }
+    public string FromCurrency { get; set; } = Catalog.BaseCurrency;
+    public decimal ToAmount { get; set; }
+    public string ToCurrency { get; set; } = Catalog.BaseCurrency;
+
+    /// <summary>Variação percentual, quando a moeda não mudou.</summary>
+    [JsonIgnore]
+    public decimal? Percent => FromCurrency == ToCurrency && FromAmount > 0
+        ? Math.Round((ToAmount - FromAmount) / FromAmount * 100, 1)
+        : null;
 }
 
 public sealed class Payment

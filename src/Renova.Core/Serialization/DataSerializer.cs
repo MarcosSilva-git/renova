@@ -48,8 +48,18 @@ public sealed class RawItem
     public string? Share { get; set; }
     public int? SplitCount { get; set; }
     public string? SharedWith { get; set; }
+    public List<RawPriceChange?>? PriceHistory { get; set; }
     public DateTimeOffset? CreatedAt { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
+}
+
+public sealed class RawPriceChange
+{
+    public string? Date { get; set; }
+    public decimal? FromAmount { get; set; }
+    public string? FromCurrency { get; set; }
+    public decimal? ToAmount { get; set; }
+    public string? ToCurrency { get; set; }
 }
 
 public sealed class RawPayment
@@ -141,6 +151,22 @@ public static class DataSerializer
                 Share = it.Share switch { "split" => ShareMode.Split, "others" => ShareMode.Others, _ => ShareMode.Mine },
                 SplitCount = Math.Clamp(it.SplitCount ?? 2, 2, 99),
                 SharedWith = it.SharedWith?.Trim() ?? "",
+                PriceHistory = (it.PriceHistory ?? [])
+                    .Where(c => c is not null && c.FromAmount is not null && c.ToAmount is not null && TryParseDate(c.Date, out _))
+                    .Select(c =>
+                    {
+                        TryParseDate(c!.Date, out var date);
+                        return new PriceChange
+                        {
+                            Date = date,
+                            FromAmount = c.FromAmount!.Value,
+                            FromCurrency = Catalog.ParseCurrency(c.FromCurrency),
+                            ToAmount = c.ToAmount!.Value,
+                            ToCurrency = Catalog.ParseCurrency(c.ToCurrency),
+                        };
+                    })
+                    .OrderBy(c => c.Date)
+                    .ToList(),
                 CreatedAt = it.CreatedAt ?? now,
                 UpdatedAt = it.UpdatedAt ?? now,
             });

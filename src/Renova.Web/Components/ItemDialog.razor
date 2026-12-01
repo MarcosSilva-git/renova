@@ -47,6 +47,18 @@
                     }
                 </InputSelect>
             </label>
+            @if (Item is { PriceHistory.Count: > 0 })
+            {
+                <div class="price-history span-2">
+                    <span class="muted small">Reajustes</span>
+                    <ul>
+                        @foreach (var c in Item.PriceHistory.AsEnumerable().Reverse())
+                        {
+                            <li><span class="mono muted">@Format.ShortDate(c.Date, Today)</span><span class="mono">@Format.PriceChange(c)</span></li>
+                        }
+                    </ul>
+                </div>
+            }
             <label class="field">
                 Ciclo
                 <InputSelect @bind-Value="_form.Cycle">

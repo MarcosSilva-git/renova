@@ -17,7 +17,8 @@ Controle pessoal de assinaturas e vencimentos (domínios, VPS, softwares, servi�
 - Campo Fornecedor sugere os fornecedores já usados (e preenche o link de pagamento)
 - Categorias próprias: criar e excluir (só as que não estão em uso) em Ajustes → Categorias
 - Arquivar itens (some do painel e dos totais, mantém o histórico) e reativar depois
-- Histórico de pagamentos com exclusão (o último pagamento de um item volta o vencimento)
+- Histórico de pagamentos com edição (valor e data) e exclusão (o último pagamento de um item volta o vencimento)
+- Histórico de preço: reajustes registrados ao mudar o valor, com indicador na lista
 - Gráfico de gastos pagos por mês (últimos 12 meses)
 - Cotação de USD/EUR atualizada sozinha uma vez por dia
 - Backup: baixar e restaurar um `.json` em Ajustes
@@ -100,7 +101,8 @@ src/
     wwwroot/js/renova.js       Firebase (Auth + Firestore), localStorage, atalhos
     wwwroot/css/app.css        tema (tokens no :root)
 tests/
-  Renova.Core.Tests/           xUnit
+  Renova.Core.Tests/           xUnit: regras, sincronização, JSON
+  Renova.Web.Tests/            bUnit: telas (formulário, lista, linha do tempo, histórico, categorias)
 ```
 
 Decisões:
@@ -109,6 +111,10 @@ Decisões:
 - **Source generation no JSON**: compatível com o trimming do publish, sem reflexão.
 - **JS só onde o .NET não alcança**: o SDK do Firebase (login com popup do Google e listener em tempo real do Firestore).
 - **Página única sem roteador**: funciona no GitHub Pages sem o truque do `404.html`.
+
+## Próximas atualizações
+
+Veja [ROADMAP.md](ROADMAP.md).
 
 ## Formato dos dados
 

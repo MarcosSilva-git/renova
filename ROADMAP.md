@@ -1,0 +1,22 @@
+# Futuras atualizações
+
+Ideias e pedidos para as próximas versões do Renova. Quando um item for feito, mova para **Concluído** com a data.
+
+## A fazer
+
+### Item com data de fim
+Para assinaturas que têm prazo para acabar: teste grátis, plano cancelado que ainda vale até o fim do período,
+contrato com data de término.
+
+- Campo opcional **"Termina em"** no item.
+- Até essa data o item continua no painel normalmente; o "Marcar pago" não avança além dela.
+- Depois da data, o item sai dos totais e do painel sozinho (vai para **Arquivados** ou para uma aba "Encerrados"),
+  sem precisar lembrar de arquivar.
+- Na lista e na linha do tempo, mostrar um selo "termina em 15 jan" quando faltar pouco.
+- Teste grátis: opção de marcar que, se não cancelar até a data, vira cobrança (avisar alguns dias antes no painel).
+
+## Concluído
+
+- 2026-12-01 — Editar pagamento no histórico (valor e data).
+- 2026-12-01 — Histórico de preço dos itens (reajustes).
+- 2026-12-01 — Testes das telas com bUnit.

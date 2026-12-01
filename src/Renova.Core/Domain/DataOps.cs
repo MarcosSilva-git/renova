@@ -61,6 +61,38 @@ public static class DataOps
         return data.Categories.RemoveAll(c => string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase)) > 0;
     }
 
+    /// <summary>Altera valor e data de um pagamento do histórico. Devolve false se não achar ou se o valor for inválido.</summary>
+    public static bool UpdatePayment(RenovaData data, string paymentId, DateOnly date, decimal amount)
+    {
+        var payment = data.Payments.Find(p => p.Id == paymentId);
+        if (payment is null || amount < 0) return false;
+        payment.Date = date;
+        payment.Amount = amount;
+        data.Payments.Sort((a, b) => b.Date.CompareTo(a.Date));
+        return true;
+    }
+
+    /// <summary>
+    /// Ao salvar um item editado: se o valor ou a moeda mudou, registra o reajuste no histórico de preço do item novo.
+    /// </summary>
+    public static void RecordPriceChange(Item? previous, Item updated, DateOnly today)
+    {
+        if (previous is null) return;
+        if (previous.Amount == updated.Amount && previous.Currency == updated.Currency) return;
+        updated.PriceHistory =
+        [
+            .. previous.PriceHistory,
+            new PriceChange
+            {
+                Date = today,
+                FromAmount = previous.Amount,
+                FromCurrency = previous.Currency,
+                ToAmount = updated.Amount,
+                ToCurrency = updated.Currency,
+            },
+        ];
+    }
+
     /// <summary>
     /// Exclui um pagamento. Se ele foi o que avançou o vencimento atual do item
     /// (vencimento atual = vencimento pago + 1 ciclo), volta o item para aquele vencimento.

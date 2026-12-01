@@ -26,8 +26,8 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Testes
-        run: dotnet test tests/Renova.Core.Tests
+      - name: Testes (regras e telas)
+        run: dotnet test Renova.slnx
 
       - name: Publicar
         run: dotnet publish src/Renova.Web -c Release -o out

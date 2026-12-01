@@ -170,7 +170,11 @@ public sealed class AppState(RenovaJs js, RatesService rates)
     {
         item.UpdatedAt = DateTimeOffset.UtcNow;
         var index = d.Items.FindIndex(i => i.Id == item.Id);
-        if (index >= 0) d.Items[index] = item;
+        if (index >= 0)
+        {
+            DataOps.RecordPriceChange(d.Items[index], item, Rules.Today());
+            d.Items[index] = item;
+        }
         else
         {
             item.Id = DataSerializer.NewId();
@@ -276,6 +280,15 @@ public sealed class AppState(RenovaJs js, RatesService rates)
         item.Archived = archived;
         item.UpdatedAt = DateTimeOffset.UtcNow;
     });
+
+    /// <summary>Altera valor e data de um pagamento. null = ok; senão, o motivo.</summary>
+    public async Task<string?> UpdatePaymentAsync(string paymentId, DateOnly date, decimal amount)
+    {
+        if (amount < 0) return "Valor inválido.";
+        var ok = false;
+        await CommitAsync(d => ok = DataOps.UpdatePayment(d, paymentId, date, amount));
+        return ok ? null : "Pagamento não encontrado.";
+    }
 
     /// <summary>Exclui um pagamento do histórico (voltando o vencimento, se foi o último).</summary>
     public async Task<RemovePaymentResult> RemovePaymentAsync(string paymentId)
