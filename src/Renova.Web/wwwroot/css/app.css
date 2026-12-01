@@ -441,6 +441,7 @@ fieldset.share legend { padding: 0 6px; font-size: 12px; color: var(--muted); fo
 .pt.range .pt-label { left: 50%; }
 .pt-label b { max-width: 140px; }
 
-/* card "Falta pagar" em destaque */
-.kpi-highlight { border-color: rgba(212, 255, 58, .25); background: linear-gradient(0deg, rgba(212, 255, 58, .04), rgba(212, 255, 58, .04)), var(--surface); }
-.kpi-highlight strong { color: var(--accent); }
+/* custo mensal: linha "Falta pagar em …" */
+.kpi strong { white-space: nowrap; }
+.kpi .kpi-sub { font-size: 12px; color: var(--muted); }
+.kpi .kpi-sub b { color: var(--text-2); font-weight: 600; }
