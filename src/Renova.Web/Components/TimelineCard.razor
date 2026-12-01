@@ -1,10 +1,11 @@
+@* Linha do tempo dos próximos 60 dias. Vencimentos próximos (até ClusterDays de distância) viram um
+   só marcador com a quantidade, para os nomes não se sobreporem; os grupos alternam acima/abaixo. *@
 @{
-    const int window = 60;
-    var points = Items.Where(i => i.Days <= window).ToList();
+    var groups = BuildGroups();
 }
 <section class="card timeline">
     <div class="card-head">
-        <h2>Linha do tempo · próximos @window dias</h2>
+        <h2>Linha do tempo · próximos @Window dias</h2>
         <div class="legend mono">
             <span><i class="dot u-critical"></i>até 7 dias</span>
             <span><i class="dot u-soon"></i>até 30</span>
@@ -14,28 +15,75 @@
     <div class="rail-scroll">
         <div class="rail">
             <div class="rail-line"></div>
-            @for (var k = 0; k < points.Count; k++)
+            @for (var k = 0; k < groups.Count; k++)
             {
-                var p = points[k];
-                var left = Math.Max(0, p.Days) / (double)window * 100;
-                <div class="pt @p.UrgencyClass @(k % 2 == 1 ? "below" : "")" style="left:@(Format.Css(left))%" @key="p.Item.Id">
-                    <i class="dot"></i>
+                var g = groups[k];
+                var first = g.Items[0];
+                var left = Math.Max(0, first.Days) / (double)Window * 100;
+                var single = g.Items.Count == 1;
+                var title = string.Join("\n", g.Items.Select(i => $"{i.Item.Name} — {DateLabel(i)}"));
+                <div class="pt @g.UrgencyClass @(k % 2 == 1 ? "below" : "")" style="left:@(Format.Css(left))%" title="@title" @key="first.Item.Id">
+                    @if (single)
+                    {
+                        <i class="dot"></i>
+                    }
+                    else
+                    {
+                        <i class="dot dot-count mono">@g.Items.Count</i>
+                    }
                     <span class="pt-label">
-                        <b>@p.Item.Name</b>
-                        <span class="mono">@(p.Days < 0 ? "vencido" : Format.ShortDate(p.Item.NextDue, Today))</span>
+                        <b>@(single ? first.Item.Name : $"{g.Items.Count} vencimentos")</b>
+                        <span class="mono">@RangeLabel(g)</span>
                     </span>
                 </div>
             }
             <div class="rail-ticks mono"><span class="today">hoje</span><span>15d</span><span>30d</span><span>45d</span><span>60d</span></div>
         </div>
     </div>
-    @if (points.Count == 0)
+    @if (groups.Count == 0)
     {
-        <p class="muted small">Nada vence nos próximos @window dias.</p>
+        <p class="muted small">Nada vence nos próximos @Window dias.</p>
     }
 </section>
 
 @code {
+    private const int Window = 60;
+
+    /// <summary>Dias de distância para juntar vencimentos no mesmo marcador.</summary>
+    private const int ClusterDays = 5;
+
     [Parameter, EditorRequired] public List<DerivedItem> Items { get; set; } = [];
     [Parameter] public DateOnly Today { get; set; }
+
+    private sealed record Group(List<DerivedItem> Items)
+    {
+        public string UrgencyClass => Items.MinBy(i => i.Days)!.UrgencyClass;
+    }
+
+    private List<Group> BuildGroups()
+    {
+        var groups = new List<Group>();
+        foreach (var item in Items.Where(i => i.Days <= Window).OrderBy(i => i.Days))
+        {
+            var current = groups.LastOrDefault();
+            if (current is not null && Math.Max(0, item.Days) - Math.Max(0, current.Items[0].Days) <= ClusterDays)
+                current.Items.Add(item);
+            else
+                groups.Add(new Group([item]));
+        }
+        return groups;
+    }
+
+    private string DateLabel(DerivedItem i) => i.Days < 0 ? "vencido" : Format.ShortDate(i.Item.NextDue, Today);
+
+    private string RangeLabel(Group g)
+    {
+        var first = g.Items[0];
+        var last = g.Items[^1];
+        if (g.Items.All(i => i.Days < 0)) return "vencidos";
+        if (first.Item.NextDue == last.Item.NextDue || g.Items.Count == 1) return DateLabel(first);
+        var from = first.Days < 0 ? "vencidos" : first.Item.NextDue.Day.ToString("00");
+        var to = Format.ShortDate(last.Item.NextDue, Today);
+        return first.Item.NextDue.Month == last.Item.NextDue.Month && first.Days >= 0 ? $"{from}–{to}" : $"{DateLabel(first)} – {to}";
+    }
 }
