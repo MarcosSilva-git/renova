@@ -32,8 +32,48 @@
     </div>
 
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+    <div id="update-banner" role="status" hidden>
+        <span>Nova versão do Renova disponível.</span>
+        <button type="button" id="update-button">Atualizar</button>
+    </div>
     <script>
-        if ('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });
+        // PWA: registra o service worker e avisa quando há uma versão nova esperando.
+        (function () {
+            if (!('serviceWorker' in navigator)) return;
+            var banner = document.getElementById('update-banner');
+            var waiting = null;
+            var reloading = false;
+
+            function offer(worker) {
+                waiting = worker;
+                banner.hidden = false;
+            }
+
+            document.getElementById('update-button').addEventListener('click', function () {
+                if (waiting) waiting.postMessage('SKIP_WAITING');
+                else location.reload();
+            });
+
+            navigator.serviceWorker.addEventListener('controllerchange', function () {
+                if (reloading) return;
+                reloading = true;
+                location.reload();
+            });
+
+            navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' }).then(function (reg) {
+                if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
+                reg.addEventListener('updatefound', function () {
+                    var installing = reg.installing;
+                    if (!installing) return;
+                    installing.addEventListener('statechange', function () {
+                        if (installing.state === 'installed' && navigator.serviceWorker.controller) offer(installing);
+                    });
+                });
+                // procura versão nova ao voltar para o app e a cada hora
+                document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update(); });
+                setInterval(function () { reg.update(); }, 60 * 60 * 1000);
+            });
+        })();
     </script>
 </body>
 </html>

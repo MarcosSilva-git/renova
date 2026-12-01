@@ -372,3 +372,16 @@ label.btn { position: relative; }
 .btn-icon-sm { width: 32px; height: 32px; }
 .history-end .btn-icon-sm:hover { color: var(--red); }
 .row-actions-tight { display: flex; gap: 8px; flex: none; }
+
+/* ---------- aviso de nova versão (PWA) ---------- */
+#update-banner {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60;
+  display: flex; align-items: center; gap: 14px; padding: 10px 10px 10px 16px; border-radius: 14px;
+  background: #1A1C21; border: 1px solid var(--line-2); box-shadow: 0 12px 40px rgba(0, 0, 0, .5);
+  color: var(--text); font: 14px var(--sans); max-width: calc(100vw - 32px);
+}
+#update-banner[hidden] { display: none; }
+#update-banner button {
+  height: 36px; padding: 0 14px; border: 0; border-radius: 9px; cursor: pointer;
+  background: var(--accent); color: var(--accent-ink); font: 600 13px var(--sans);
+}

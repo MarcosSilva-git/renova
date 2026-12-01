@@ -1,9 +1,13 @@
 // Service worker do Renova (PWA). Baseado no modelo oficial do Blazor WebAssembly.
 // Guarda os arquivos do app para abrir offline; os dados vêm do localStorage e do Firestore.
-// Uma versão nova é instalada em segundo plano e passa a valer na próxima vez que o app for aberto.
+// Uma versão nova é instalada em segundo plano; a página mostra "Nova versão disponível" e,
+// ao clicar em Atualizar, manda SKIP_WAITING para a versão nova assumir na hora.
 
 self.importScripts('./service-worker-assets.js');
 self.addEventListener('install', event => event.waitUntil(onInstall(event)));
+self.addEventListener('message', event => {
+    if (event.data === 'SKIP_WAITING') self.skipWaiting();
+});
 self.addEventListener('activate', event => event.waitUntil(onActivate(event)));
 self.addEventListener('fetch', event => {
     // só arquivos do próprio site; Firebase e Google Fonts passam direto
