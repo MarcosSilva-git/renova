@@ -45,8 +45,8 @@ dotnet publish src/Renova.Web -c Release -o out
 O conteúdo de `out/wwwroot` é um site estático: sirva em qualquer hospedagem (nginx na sua VPS, Cloudflare Pages, Netlify…).
 A gravação automática no arquivo exige **HTTPS** (ou `localhost`).
 
-**GitHub Pages:** o workflow em `.github/workflows/deploy.yml` testa, publica e ajusta o `<base href>` para `/<repositório>/`.
-Ative em *Settings → Pages → Source: GitHub Actions*. No plano gratuito o repositório precisa ser público.
+**GitHub Pages:** o workflow em `.github/workflows/deploy.yml` roda os testes, publica e envia para o Pages a cada push na `main`.
+O site está em **https://renova.katiauman.com.br** (domínio definido em `src/Renova.Web/wwwroot/CNAME`; no DNS, um CNAME `renova` → `marcossilva-git.github.io`).
 
 ## Estrutura
 
