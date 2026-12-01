@@ -39,7 +39,7 @@
                     <span class="mono small muted">@d.CycleInfo.Label · @(d.Progress)%</span>
                 </div>
                 <span class="mono cell-price">
-                    @Format.Money(it.Amount, it.Currency)<span class="muted">@d.CycleInfo.Suffix</span>
+                    <span class="price-main"><span class="nowrap">@Format.Money(it.Amount, it.Currency)</span><span class="muted nowrap">@d.CycleInfo.Suffix</span></span>
                     @if (RecentChange(it) is { } change)
                     {
                         <span class="my-part price-change" title="@($"Reajuste em {Format.ShortDate(change.Date, Today)}: {Format.PriceChange(change)}")">
