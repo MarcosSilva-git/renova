@@ -1,0 +1,147 @@
+@using System.ComponentModel.DataAnnotations
+
+<Modal Title="@(IsEdit ? "Editar item" : "Novo item")" OnClose="OnClose">
+    <EditForm Model="_form" OnValidSubmit="SubmitAsync" FormName="item">
+        <DataAnnotationsValidator />
+        <div class="form-grid">
+            <label class="field span-2">
+                Nome
+                <InputText @bind-Value="_form.Name" maxlength="80" placeholder="ex.: katiauman.com.br" autofocus />
+                <ValidationMessage For="() => _form.Name" />
+            </label>
+            <label class="field">
+                Fornecedor
+                <InputText @bind-Value="_form.Provider" maxlength="60" placeholder="ex.: Registro.br" />
+            </label>
+            <label class="field">
+                Categoria
+                <InputSelect @bind-Value="_form.Category">
+                    @foreach (var c in Catalog.Categories)
+                    {
+                        <option value="@c.Category">@c.Label</option>
+                    }
+                </InputSelect>
+            </label>
+            <label class="field">
+                Valor
+                <InputNumber @bind-Value="_form.Amount" step="0.01" min="0" inputmode="decimal" />
+                <ValidationMessage For="() => _form.Amount" />
+            </label>
+            <label class="field">
+                Moeda
+                <InputSelect @bind-Value="_form.Currency">
+                    @foreach (var c in Catalog.Currencies)
+                    {
+                        <option value="@c">@c</option>
+                    }
+                </InputSelect>
+            </label>
+            <label class="field">
+                Ciclo
+                <InputSelect @bind-Value="_form.Cycle">
+                    @foreach (var c in Catalog.Cycles)
+                    {
+                        <option value="@c.Cycle">@c.Label</option>
+                    }
+                </InputSelect>
+            </label>
+            <label class="field">
+                Próximo vencimento
+                <InputDate @bind-Value="_form.NextDue" />
+            </label>
+            <label class="field span-2">
+                Link de pagamento
+                <InputText @bind-Value="_form.PaymentUrl" type="url" placeholder="https://" />
+                <ValidationMessage For="() => _form.PaymentUrl" />
+            </label>
+            <label class="field span-2">
+                Notas
+                <InputTextArea @bind-Value="_form.Notes" rows="2" maxlength="500" />
+            </label>
+            <label class="check span-2">
+                <InputCheckbox @bind-Value="_form.AutoRenew" /> Renovação automática (cobrado sozinho no cartão)
+            </label>
+        </div>
+        <footer class="dialog-foot">
+            @if (IsEdit)
+            {
+                <button type="button" class="btn btn-danger" @onclick="OnDelete">Excluir</button>
+            }
+            <div class="spacer"></div>
+            <button type="button" class="btn btn-ghost" @onclick="OnClose">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Salvar</button>
+        </footer>
+    </EditForm>
+</Modal>
+
+@code {
+    private ItemForm _form = new();
+
+    /// <summary>Item a editar (cópia). Null = novo item.</summary>
+    [Parameter] public Item? Item { get; set; }
+    [Parameter] public DateOnly Today { get; set; }
+    [Parameter] public EventCallback<Item> OnSave { get; set; }
+    [Parameter] public EventCallback OnDelete { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private bool IsEdit => Item is not null;
+
+    protected override void OnInitialized()
+    {
+        _form = Item is null
+            ? new ItemForm { NextDue = Today }
+            : new ItemForm
+            {
+                Name = Item.Name,
+                Provider = Item.Provider,
+                Category = Item.Category,
+                Amount = Item.Amount,
+                Currency = Item.Currency,
+                Cycle = Item.Cycle,
+                NextDue = Item.NextDue,
+                AutoRenew = Item.AutoRenew,
+                PaymentUrl = Item.PaymentUrl,
+                Notes = Item.Notes,
+            };
+    }
+
+    private Task SubmitAsync()
+    {
+        var item = Item?.Clone() ?? new Item();
+        item.Name = _form.Name.Trim();
+        item.Provider = _form.Provider.Trim();
+        item.Category = _form.Category;
+        item.Amount = _form.Amount;
+        item.Currency = _form.Currency;
+        item.Cycle = _form.Cycle;
+        item.NextDue = _form.NextDue;
+        item.AutoRenew = _form.AutoRenew;
+        item.PaymentUrl = Urls.Safe(_form.PaymentUrl);
+        item.Notes = _form.Notes.Trim();
+        return OnSave.InvokeAsync(item);
+    }
+
+    private sealed class ItemForm : IValidatableObject
+    {
+        [Required(ErrorMessage = "Informe o nome.")]
+        public string Name { get; set; } = "";
+        public string Provider { get; set; } = "";
+        public Category Category { get; set; } = Category.Assinatura;
+
+        [Range(typeof(decimal), "0", "10000000", ErrorMessage = "Valor inválido.")]
+        public decimal Amount { get; set; }
+
+        public string Currency { get; set; } = Catalog.BaseCurrency;
+        public Cycle Cycle { get; set; } = Cycle.Monthly;
+        public DateOnly NextDue { get; set; }
+        public bool AutoRenew { get; set; } = true;
+        public string PaymentUrl { get; set; } = "";
+        public string Notes { get; set; } = "";
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext context)
+        {
+            if (!string.IsNullOrWhiteSpace(PaymentUrl) && Urls.Safe(PaymentUrl) == "")
+                yield return new ValidationResult("Use um link começando com https://", [nameof(PaymentUrl)]);
+        }
+    }
+}

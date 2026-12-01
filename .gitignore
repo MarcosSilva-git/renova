@@ -1,0 +1,11 @@
+bin/
+obj/
+out/
+publish/
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+TestResults/
+.DS_Store

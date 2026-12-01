@@ -1,0 +1,257 @@
+@implements IDisposable
+@inject AppState State
+@inject ToastService Toasts
+@inject RenovaJs Js
+
+@{
+    var today = Rules.Today();
+    var view = State.BuildView(today);
+}
+
+<header class="topbar">
+    <a class="brand" href="./" aria-label="Renova — início">
+        <span class="brand-mark" aria-hidden="true"><Icon Name="logo" Size="16" Stroke="2.4" /></span>
+        Renova
+    </a>
+    <div class="spacer"></div>
+    <label class="search">
+        <Icon Name="search" Size="15" />
+        <input id="search" type="search" placeholder="Buscar item ou fornecedor" aria-label="Buscar item ou fornecedor"
+               autocomplete="off" value="@State.Query" @oninput="OnSearch" />
+        <kbd class="mono">⌘K</kbd>
+    </label>
+    <button type="button" class="btn btn-ghost btn-icon" aria-label="Histórico de pagamentos" title="Histórico" @onclick="() => Open(Dialog.History)">
+        <Icon Name="history" Size="18" />
+    </button>
+    <button type="button" class="btn btn-ghost btn-icon" aria-label="Ajustes" title="Ajustes" @onclick="() => Open(Dialog.Settings)">
+        <Icon Name="sliders" Size="18" />
+    </button>
+    <button type="button" class="btn btn-primary" @onclick="NewItem">
+        <Icon Name="plus" Size="14" Stroke="2.6" /><span>Novo item</span>
+    </button>
+</header>
+
+<main class="container">
+    @if (!State.Loaded)
+    {
+        <p class="muted">Carregando…</p>
+    }
+    else if (view.Items.Count == 0)
+    {
+        <EmptyState CanLinkFile="State.FileSupported" OnNew="NewItem" OnOpenFile="OpenFileAsync" OnSample="LoadSampleAsync" OnUpload="UploadAsync" />
+    }
+    else
+    {
+        <div class="grid-top">
+            <HeroCard Item="view.Items[0]" Today="today" OnPay="PayAsync" />
+            <KpiCards Summary="view.Summary" />
+        </div>
+        <TimelineCard Items="view.Items" Today="today" />
+        <div class="grid-main">
+            <ItemsCard Items="view.Items" Visible="view.Visible" Filter="@State.Filter" Query="@State.Query" Today="today"
+                       OnFilter="State.SetFilter" OnPay="PayAsync" OnEdit="EditItem" />
+            <aside class="aside">
+                <CategoryCard Items="view.Items" />
+                <DataFileCard Status="State.FileStatus" FileName="@State.FileName" Supported="State.FileSupported" ItemCount="view.Items.Count"
+                              OnCreate="CreateFileAsync" OnOpen="OpenFileAsync" OnReconnect="ReconnectAsync" OnUnlink="UnlinkAsync"
+                              OnExport="ExportAsync" OnUpload="UploadAsync" />
+            </aside>
+        </div>
+    }
+</main>
+
+@switch (_dialog)
+{
+    case Dialog.Item:
+        <ItemDialog Item="_editing" Today="today" OnSave="SaveItemAsync" OnDelete="DeleteItemAsync" OnClose="Close" />
+        break;
+    case Dialog.Settings:
+        <SettingsDialog Settings="State.Data.Settings" OnSave="SaveRatesAsync" OnWipe="WipeAsync" OnClose="Close" />
+        break;
+    case Dialog.Import when _pending is not null:
+        <ImportDialog Incoming="_pending.Data" CurrentCount="State.Data.Items.Count" OnChoose="FinishImportAsync" OnCancel="CancelImportAsync" />
+        break;
+    case Dialog.History:
+        <HistoryDialog Data="State.Data" Today="today" OnClose="Close" />
+        break;
+}
+
+<ToastHost />
+
+@code {
+    private enum Dialog { None, Item, Settings, Import, History }
+
+    private sealed record PendingImport(RenovaData Data, bool FromPicker);
+
+    private Dialog _dialog = Dialog.None;
+    private Item? _editing;
+    private PendingImport? _pending;
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.Changed += OnStateChanged;
+        var error = await State.InitializeAsync();
+        if (error is not null) Toasts.Error(error);
+    }
+
+    private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => State.Changed -= OnStateChanged;
+
+    private void Open(Dialog dialog) => _dialog = dialog;
+
+    private void Close()
+    {
+        _dialog = Dialog.None;
+        _editing = null;
+    }
+
+    private void OnSearch(ChangeEventArgs e) => State.SetQuery(e.Value?.ToString() ?? "");
+
+    // ---------------------------------------------------------------- itens
+
+    private void NewItem()
+    {
+        _editing = null;
+        _dialog = Dialog.Item;
+    }
+
+    private void EditItem(string id)
+    {
+        _editing = State.Data.Items.Find(i => i.Id == id)?.Clone();
+        if (_editing is not null) _dialog = Dialog.Item;
+    }
+
+    private async Task SaveItemAsync(Item item)
+    {
+        var isNew = _editing is null;
+        Close();
+        await State.SaveItemAsync(item);
+        Toasts.Show(isNew ? "Item adicionado" : "Item atualizado");
+    }
+
+    private async Task DeleteItemAsync()
+    {
+        if (_editing is null) return;
+        var name = _editing.Name;
+        if (!await Js.ConfirmAsync($"Excluir \"{name}\"? O histórico de pagamentos dele é mantido.")) return;
+        var undo = await State.DeleteItemAsync(_editing.Id);
+        Close();
+        if (undo is not null) Toasts.Show($"\"{name}\" excluído", "Desfazer", undo);
+    }
+
+    private async Task PayAsync(string id)
+    {
+        var result = await State.MarkPaidAsync(id, Rules.Today());
+        if (result is null) return;
+        Toasts.Show($"{result.Name} pago · próximo vencimento {Format.ShortDate(result.NextDue, Rules.Today())}", "Desfazer", result.Undo);
+    }
+
+    private async Task LoadSampleAsync() => await State.ReplaceAllAsync(DataOps.Sample(Rules.Today()), writeFile: false);
+
+    // ---------------------------------------------------------------- ajustes
+
+    private async Task SaveRatesAsync((decimal Usd, decimal Eur) rates)
+    {
+        Close();
+        await State.SetRatesAsync(rates.Usd, rates.Eur);
+        Toasts.Show("Cotações atualizadas");
+    }
+
+    private async Task WipeAsync()
+    {
+        if (!await Js.ConfirmAsync("Apagar todos os dados deste navegador? Exporte antes se quiser uma cópia.")) return;
+        Close();
+        await State.WipeAsync();
+        Toasts.Show("Dados apagados deste navegador");
+    }
+
+    // ---------------------------------------------------------------- arquivo
+
+    private async Task CreateFileAsync()
+    {
+        var result = await State.CreateFileAsync();
+        if (result == "saved") Toasts.Show("Arquivo criado. A partir de agora tudo é salvo nele.");
+        else if (result != "aborted") Toasts.Error("Não foi possível criar o arquivo.");
+    }
+
+    private async Task OpenFileAsync()
+    {
+        try
+        {
+            var text = await State.PickFileAsync();
+            if (text is not null) await StartImportAsync(text, fromPicker: true);
+        }
+        catch (JSException)
+        {
+            Toasts.Error("Não foi possível abrir o arquivo.");
+        }
+    }
+
+    private async Task UploadAsync(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            await using var stream = e.File.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
+            using var reader = new StreamReader(stream);
+            await StartImportAsync(await reader.ReadToEndAsync(), fromPicker: false);
+        }
+        catch (IOException)
+        {
+            Toasts.Error("Arquivo grande demais ou ilegível (limite de 5 MB).");
+        }
+    }
+
+    private async Task StartImportAsync(string text, bool fromPicker)
+    {
+        var result = DataSerializer.Parse(text);
+        if (!result.Ok)
+        {
+            if (fromPicker) await State.DiscardPendingAsync();
+            Toasts.Error("Arquivo inválido: " + string.Join(" ", result.Errors.Take(2)));
+            return;
+        }
+
+        if (State.Data.Items.Count == 0)
+        {
+            await State.ApplyImportAsync(result.Data!, merge: false, fromPicker);
+            Toasts.Show($"{result.Data!.Items.Count} itens importados");
+            return;
+        }
+
+        _pending = new PendingImport(result.Data!, fromPicker);
+        _dialog = Dialog.Import;
+    }
+
+    private async Task FinishImportAsync(bool merge)
+    {
+        var pending = _pending;
+        _pending = null;
+        Close();
+        if (pending is null) return;
+        await State.ApplyImportAsync(pending.Data, merge, pending.FromPicker);
+        Toasts.Show(merge ? "Dados mesclados" : $"{pending.Data.Items.Count} itens importados");
+    }
+
+    private async Task CancelImportAsync()
+    {
+        if (_pending?.FromPicker == true) await State.DiscardPendingAsync();
+        _pending = null;
+        Close();
+    }
+
+    private async Task ReconnectAsync()
+    {
+        var error = await State.ReconnectAsync();
+        if (error is null) Toasts.Show("Arquivo reconectado");
+        else Toasts.Error(error);
+    }
+
+    private async Task UnlinkAsync()
+    {
+        await State.UnlinkFileAsync();
+        Toasts.Show("Arquivo desvinculado. Os dados continuam no navegador.");
+    }
+
+    private Task ExportAsync() => State.ExportAsync(Rules.Today()).AsTask();
+}

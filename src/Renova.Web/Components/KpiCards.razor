@@ -1,0 +1,25 @@
+<div class="kpis">
+    <div class="card kpi">
+        <div><span class="muted">Custo mensal</span><strong class="mono">@Format.Money(Summary.Monthly, Catalog.BaseCurrency, 0)</strong></div>
+        <span class="tag mono">@(Summary.MissingRate ? "cotação faltando" : "≈ em BRL")</span>
+    </div>
+    <div class="card kpi">
+        <div><span class="muted">Custo anual</span><strong class="mono">@Format.Money(Summary.Yearly, Catalog.BaseCurrency, 0)</strong></div>
+        <span class="tag mono">@Summary.Count @(Summary.Count == 1 ? "item" : "itens")</span>
+    </div>
+    <div class="card kpi">
+        <div><span class="muted">Vencem em 30 dias</span><strong class="mono">@Summary.Within30</strong></div>
+        @if (Summary.Critical > 0)
+        {
+            <span class="tag tag-red mono">@Summary.Critical @(Summary.Critical == 1 ? "crítico" : "críticos")</span>
+        }
+        else
+        {
+            <span class="tag mono">tudo em dia</span>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Summary Summary { get; set; } = default!;
+}

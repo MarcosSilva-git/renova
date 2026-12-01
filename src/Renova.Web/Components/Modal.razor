@@ -1,0 +1,32 @@
+@* Diálogo modal acessível: fecha com Esc, clique fora ou no X. *@
+<div class="modal-backdrop" @onclick="CloseAsync">
+    <div @ref="_panel" class="dialog @Class" role="dialog" aria-modal="true" aria-labelledby="@_titleId" tabindex="-1"
+         @onclick:stopPropagation="true" @onkeydown="OnKeyDown">
+        <header class="dialog-head">
+            <h2 id="@_titleId">@Title</h2>
+            <button type="button" class="btn btn-ghost btn-icon" aria-label="Fechar" @onclick="CloseAsync">
+                <Icon Name="x" Size="16" />
+            </button>
+        </header>
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    private readonly string _titleId = "dlg-" + Guid.NewGuid().ToString("N")[..8];
+    private ElementReference _panel;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await _panel.FocusAsync();
+    }
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+
+    private Task OnKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? CloseAsync() : Task.CompletedTask;
+}

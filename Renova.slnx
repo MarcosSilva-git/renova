@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Renova.Core/Renova.Core.csproj" />
+    <Project Path="src/Renova.Web/Renova.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Renova.Core.Tests/Renova.Core.Tests.csproj" />
+  </Folder>
+</Solution>

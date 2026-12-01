@@ -1,0 +1,75 @@
+using Renova.Core.Models;
+
+namespace Renova.Core.Domain;
+
+/// <summary>Regras puras de vencimento e custo. Tudo recebe "hoje" para ser testável.</summary>
+public static class Rules
+{
+    private const double AverageMonthDays = 30.44;
+
+    public static DateOnly Today() => DateOnly.FromDateTime(DateTime.Now);
+
+    public static int DaysUntil(DateOnly due, DateOnly today) => due.DayNumber - today.DayNumber;
+
+    /// <summary>Avança um ciclo. DateOnly.AddMonths já ajusta o fim do mês (31/jan + 1 = 28 ou 29/fev).</summary>
+    public static DateOnly NextDue(DateOnly due, Cycle cycle) => due.AddMonths(Catalog.Of(cycle).Months);
+
+    public static Urgency UrgencyFor(int days) => days switch
+    {
+        < 0 => Urgency.Overdue,
+        <= 7 => Urgency.Critical,
+        <= 30 => Urgency.Soon,
+        _ => Urgency.Ok,
+    };
+
+    /// <summary>Quanto vale 1 unidade da moeda em reais; null se não houver cotação.</summary>
+    public static decimal? RateFor(string currency, Settings settings)
+    {
+        if (currency == Catalog.BaseCurrency) return 1m;
+        return settings.Rates.TryGetValue(currency, out var rate) && rate > 0 ? rate : null;
+    }
+
+    public static DerivedItem Derive(Item item, Settings settings, DateOnly today)
+    {
+        var cycle = Catalog.Of(item.Cycle);
+        var days = DaysUntil(item.NextDue, today);
+        var rate = RateFor(item.Currency, settings);
+        var progress = (int)Math.Round((1 - days / (cycle.Months * AverageMonthDays)) * 100);
+        return new DerivedItem(
+            item,
+            cycle,
+            Catalog.Of(item.Category),
+            days,
+            UrgencyFor(days),
+            rate is null ? null : item.Amount * rate.Value / cycle.Months,
+            Math.Clamp(progress, 0, 100));
+    }
+
+    public static List<DerivedItem> DeriveAll(RenovaData data, DateOnly today) =>
+        data.Items
+            .Select(i => Derive(i, data.Settings, today))
+            .OrderBy(d => d.Days)
+            .ThenBy(d => d.Item.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+    public static Summary Summarize(IReadOnlyCollection<DerivedItem> items) => new(
+        items.Count,
+        items.Sum(i => i.MonthlyBase ?? 0),
+        items.Any(i => i.MonthlyBase is null),
+        items.Count(i => i.Days <= 30),
+        items.Count(i => i.Days <= 7));
+
+    /// <summary>Duas letras para o "avatar" do item: iniciais do fornecedor (ou do nome).</summary>
+    public static string Monogram(Item item)
+    {
+        string[] generic = ["cloud", "registrar", "hosting", "inc", "ltda", "br", "com"];
+        var source = string.IsNullOrWhiteSpace(item.Provider) ? item.Name : item.Provider;
+        var cleaned = new string(source.Select(ch => char.IsLetterOrDigit(ch) ? ch : ' ').ToArray());
+        var all = cleaned.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (all.Length == 0) return "··";
+        var words = all.Where(w => !generic.Contains(w.ToLowerInvariant())).ToArray();
+        if (words.Length == 0) words = all;
+        var text = words.Length > 1 ? $"{words[0][0]}{words[1][0]}" : words[0][..Math.Min(2, words[0].Length)];
+        return text.ToUpperInvariant();
+    }
+}

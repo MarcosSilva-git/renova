@@ -1,0 +1,21 @@
+<Modal Title="Importar dados" Class="dialog-sm" OnClose="OnCancel">
+    <p class="muted">
+        O arquivo tem @Incoming.Items.Count itens e @Incoming.Payments.Count pagamentos. Você tem @CurrentCount itens agora.
+        <strong>Substituir</strong> apaga os atuais; <strong>mesclar</strong> junta os dois (em conflito, vale a edição mais recente).
+    </p>
+    <footer class="dialog-foot">
+        <button type="button" class="btn btn-ghost" @onclick="OnCancel">Cancelar</button>
+        <div class="spacer"></div>
+        <button type="button" class="btn btn-ghost" @onclick="() => OnChoose.InvokeAsync(true)">Mesclar</button>
+        <button type="button" class="btn btn-primary" @onclick="() => OnChoose.InvokeAsync(false)">Substituir</button>
+    </footer>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public RenovaData Incoming { get; set; } = default!;
+    [Parameter] public int CurrentCount { get; set; }
+
+    /// <summary>true = mesclar, false = substituir.</summary>
+    [Parameter] public EventCallback<bool> OnChoose { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+}

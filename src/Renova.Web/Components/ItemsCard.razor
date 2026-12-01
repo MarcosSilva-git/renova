@@ -1,0 +1,78 @@
+@{
+    var tabs = new List<(string Key, string Label, int Count)> { ("all", "Todos", Items.Count) };
+    foreach (var cat in Catalog.Categories)
+    {
+        var n = Items.Count(i => i.Item.Category == cat.Category);
+        if (n > 0) tabs.Add((cat.Key, cat.Label, n));
+    }
+}
+<section class="card list">
+    <div class="card-head pad">
+        <h2>Itens</h2>
+        <div class="tabs" role="tablist">
+            @foreach (var tab in tabs)
+            {
+                <button type="button" role="tab" aria-selected="@(Filter == tab.Key ? "true" : "false")" @onclick="() => OnFilter.InvokeAsync(tab.Key)">
+                    @tab.Label <span class="mono">@tab.Count</span>
+                </button>
+            }
+        </div>
+    </div>
+    <div class="table">
+        <div class="tr th mono"><span>Item</span><span>Ciclo</span><span>Valor</span><span>Renovação</span><span>Vence</span><span></span></div>
+        @foreach (var d in Visible)
+        {
+            var it = d.Item;
+            var sub = string.Join(" · ", new[] { it.Provider, d.CategoryInfo.Label }.Where(s => !string.IsNullOrWhiteSpace(s)));
+            <div class="tr @d.UrgencyClass" @key="it.Id">
+                <div class="cell-item">
+                    <span class="mono avatar" style="--cat:@d.CategoryInfo.Color">@Rules.Monogram(it)</span>
+                    <div class="stack">
+                        <strong class="ellipsis">@it.Name</strong>
+                        <span class="muted small ellipsis">@sub</span>
+                    </div>
+                </div>
+                <div class="cell-cycle">
+                    <div class="bar"><div style="width:@(d.Progress)%"></div></div>
+                    <span class="mono small muted">@d.CycleInfo.Label · @(d.Progress)%</span>
+                </div>
+                <span class="mono cell-price">@Format.Money(it.Amount, it.Currency)<span class="muted">@d.CycleInfo.Suffix</span></span>
+                <span class="cell-auto @(it.AutoRenew ? "" : "manual")"><i class="dot"></i>@(it.AutoRenew ? "Automática" : "Manual")</span>
+                <div class="cell-due">
+                    <span class="badge mono">@Format.DaysLabel(d.Days)</span>
+                    <span class="mono small muted">@Format.ShortDate(it.NextDue, Today)</span>
+                </div>
+                <div class="cell-actions">
+                    @if (!string.IsNullOrEmpty(it.PaymentUrl))
+                    {
+                        <a class="btn btn-ghost btn-icon" href="@it.PaymentUrl" target="_blank" rel="noopener noreferrer"
+                           aria-label="@($"Pagar {it.Name} no site do fornecedor")" title="Abrir site de pagamento">
+                            <Icon Name="external" Size="14" Stroke="2.2" />
+                        </a>
+                    }
+                    <button type="button" class="btn btn-ghost btn-icon" aria-label="@($"Editar {it.Name}")" title="Editar" @onclick="() => OnEdit.InvokeAsync(it.Id)">
+                        <Icon Name="edit" Size="15" />
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-sm" @onclick="() => OnPay.InvokeAsync(it.Id)">Marcar pago</button>
+                </div>
+            </div>
+        }
+        @if (Visible.Count == 0)
+        {
+            <p class="muted pad">@EmptyMessage</p>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public List<DerivedItem> Items { get; set; } = [];
+    [Parameter, EditorRequired] public List<DerivedItem> Visible { get; set; } = [];
+    [Parameter] public string Filter { get; set; } = "all";
+    [Parameter] public string Query { get; set; } = "";
+    [Parameter] public DateOnly Today { get; set; }
+    [Parameter] public EventCallback<string> OnFilter { get; set; }
+    [Parameter] public EventCallback<string> OnPay { get; set; }
+    [Parameter] public EventCallback<string> OnEdit { get; set; }
+
+    private string EmptyMessage => string.IsNullOrWhiteSpace(Query) ? "Nenhum item nesta categoria." : $"Nenhum item para \"{Query}\".";
+}

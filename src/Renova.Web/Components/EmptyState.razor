@@ -1,0 +1,31 @@
+<section class="card hero dots empty">
+    <span class="eyebrow mono">Comece por aqui</span>
+    <h1>Todas as suas assinaturas, com o próximo vencimento sempre à vista.</h1>
+    <p class="muted">
+        Domínios, servidores, softwares e serviços. Os dados ficam só no seu navegador e num arquivo
+        <span class="mono">.json</span> que você guarda onde quiser.
+    </p>
+    <div class="row-actions">
+        <button type="button" class="btn btn-primary btn-lg" @onclick="OnNew">Adicionar primeiro item</button>
+        @if (CanLinkFile)
+        {
+            <button type="button" class="btn btn-ghost btn-lg" @onclick="OnOpenFile">Abrir arquivo .json</button>
+        }
+        else
+        {
+            <label class="btn btn-ghost btn-lg">
+                Importar arquivo .json
+                <InputFile class="visually-hidden" accept=".json,application/json" OnChange="OnUpload" />
+            </label>
+        }
+        <button type="button" class="btn btn-link" @onclick="OnSample">Ver com dados de exemplo</button>
+    </div>
+</section>
+
+@code {
+    [Parameter] public bool CanLinkFile { get; set; }
+    [Parameter] public EventCallback OnNew { get; set; }
+    [Parameter] public EventCallback OnOpenFile { get; set; }
+    [Parameter] public EventCallback OnSample { get; set; }
+    [Parameter] public EventCallback<InputFileChangeEventArgs> OnUpload { get; set; }
+}

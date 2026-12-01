@@ -1,0 +1,37 @@
+@{
+    var year = Today.Year;
+    var yearTotal = Data.Payments
+        .Where(p => p.Date.Year == year)
+        .Sum(p => p.Amount * (Rules.RateFor(p.Currency, Data.Settings) ?? 0));
+}
+<Modal Title="Histórico de pagamentos" OnClose="OnClose">
+    @if (Data.Payments.Count == 0)
+    {
+        <p class="muted">Nenhum pagamento registrado ainda. Use "Marcar pago" nos itens.</p>
+    }
+    else
+    {
+        <p class="muted">
+            Pago em @year: <strong class="mono">@Format.Money(yearTotal)</strong>
+            <span class="small">(≈ convertido com as cotações atuais)</span>
+        </p>
+        <ul class="history">
+            @foreach (var p in Data.Payments.OrderByDescending(x => x.Date))
+            {
+                <li @key="p.Id">
+                    <div class="stack">
+                        <strong>@(string.IsNullOrWhiteSpace(p.ItemName) ? "Item removido" : p.ItemName)</strong>
+                        <span class="muted small mono">pago @Format.ShortDate(p.Date, Today) · venc. @Format.ShortDate(p.DueDate, Today)</span>
+                    </div>
+                    <span class="mono">@Format.Money(p.Amount, p.Currency)</span>
+                </li>
+            }
+        </ul>
+    }
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public RenovaData Data { get; set; } = default!;
+    [Parameter] public DateOnly Today { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+}

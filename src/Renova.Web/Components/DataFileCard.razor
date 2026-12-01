@@ -1,0 +1,70 @@
+@{
+    var (tone, label) = Status switch
+    {
+        FileStatus.Saved => ("ok", "Sincronizado"),
+        FileStatus.Saving => ("soon", "Salvando…"),
+        FileStatus.Permission => ("soon", "Precisa de permissão"),
+        FileStatus.Error => ("critical", "Erro ao gravar"),
+        _ => ("muted", "Só no navegador"),
+    };
+    var linked = FileName is not null && Status is not (FileStatus.None or FileStatus.Unsupported);
+    var sub = linked
+        ? Status == FileStatus.Permission ? "Clique em reconectar para continuar salvando" : $"Salvo automaticamente · {ItemCount} itens"
+        : Supported ? "Vincule um arquivo para salvar automaticamente" : "Use Exportar para guardar uma cópia";
+}
+<section class="card pad-lg stack-14">
+    <div class="card-head">
+        <h2>Arquivo de dados</h2>
+        <span class="status s-@tone"><i class="dot"></i>@label</span>
+    </div>
+
+    <div class="file-box">
+        <span class="file-icon"><Icon Name="file" Size="18" /></span>
+        <div class="stack">
+            <span class="mono ellipsis">@(linked ? FileName : "renova.json")</span>
+            <span class="muted small">@sub</span>
+        </div>
+    </div>
+
+    @if (Status == FileStatus.Permission)
+    {
+        <button type="button" class="btn btn-primary" @onclick="OnReconnect">Reconectar arquivo</button>
+    }
+    else if (!linked && Supported)
+    {
+        <div class="grid-2">
+            <button type="button" class="btn btn-primary" @onclick="OnCreate">Criar arquivo</button>
+            <button type="button" class="btn btn-ghost" @onclick="OnOpen">Abrir arquivo</button>
+        </div>
+    }
+
+    <div class="grid-2">
+        <label class="btn btn-ghost">
+            <Icon Name="upload" Size="14" Stroke="2.2" />Importar
+            <InputFile class="visually-hidden" accept=".json,application/json" OnChange="OnUpload" />
+        </label>
+        <button type="button" class="btn btn-ghost" @onclick="OnExport"><Icon Name="download" Size="14" Stroke="2.2" />Exportar</button>
+    </div>
+
+    @if (linked && Status != FileStatus.Permission)
+    {
+        <button type="button" class="btn btn-link small" @onclick="OnUnlink">Desvincular arquivo</button>
+    }
+
+    <p class="muted small">
+        Os dados ficam só no seu navegador e neste arquivo. Guarde-o numa pasta sincronizada (Drive, Dropbox) para usar em outros dispositivos.
+    </p>
+</section>
+
+@code {
+    [Parameter] public FileStatus Status { get; set; }
+    [Parameter] public string? FileName { get; set; }
+    [Parameter] public bool Supported { get; set; }
+    [Parameter] public int ItemCount { get; set; }
+    [Parameter] public EventCallback OnCreate { get; set; }
+    [Parameter] public EventCallback OnOpen { get; set; }
+    [Parameter] public EventCallback OnReconnect { get; set; }
+    [Parameter] public EventCallback OnUnlink { get; set; }
+    [Parameter] public EventCallback OnExport { get; set; }
+    [Parameter] public EventCallback<InputFileChangeEventArgs> OnUpload { get; set; }
+}

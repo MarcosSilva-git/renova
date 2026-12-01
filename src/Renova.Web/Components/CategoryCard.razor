@@ -1,0 +1,32 @@
+@{
+    var rows = Catalog.Categories
+        .Select(c => (Info: c, Value: Items.Where(i => i.Item.Category == c.Category).Sum(i => i.MonthlyBase ?? 0)))
+        .Where(r => r.Value > 0)
+        .OrderByDescending(r => r.Value)
+        .ToList();
+}
+@if (rows.Count > 0)
+{
+    <section class="card pad-lg stack-16">
+        <h2>Para onde vai o dinheiro</h2>
+        <div class="split">
+            @foreach (var r in rows)
+            {
+                <div style="flex:@(Format.Css((double)r.Value));background:@r.Info.Color" title="@r.Info.Label"></div>
+            }
+        </div>
+        <div class="stack-10">
+            @foreach (var r in rows)
+            {
+                <div class="cat-row">
+                    <span><i class="sq" style="background:@r.Info.Color"></i>@r.Info.Label</span>
+                    <span class="mono">@Format.Money(r.Value, Catalog.BaseCurrency, 0)<span class="muted">/mês</span></span>
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public List<DerivedItem> Items { get; set; } = [];
+}

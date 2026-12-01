@@ -1,0 +1,36 @@
+@{
+    var it = Item.Item;
+    var overdue = Item.Days < 0;
+    var big = Math.Abs(Item.Days).ToString("00");
+    var unit = overdue ? (Item.Days == -1 ? "dia de atraso" : "dias de atraso") : Item.Days == 1 ? "dia" : "dias";
+    var due = Item.Days == 0 ? "vence hoje" : $"vence {Format.ShortDate(it.NextDue, Today)}";
+    var meta = $"{(string.IsNullOrWhiteSpace(it.Provider) ? Item.CategoryInfo.Label : it.Provider)} · {due} · {Format.Money(it.Amount, it.Currency)}{Item.CycleInfo.Suffix}{(it.AutoRenew ? " · renovação automática" : "")}";
+}
+<section class="card hero dots @Item.UrgencyClass">
+    <div class="hero-main">
+        <span class="eyebrow mono"><i class="dot pulse"></i>@(overdue ? "Vencido" : "Próximo vencimento")</span>
+        <div class="countdown">
+            <span class="mono num">@big</span>
+            <span class="unit">@unit</span>
+        </div>
+        <div class="hero-meta">
+            <strong>@it.Name</strong>
+            <span class="muted">@meta</span>
+        </div>
+    </div>
+    <div class="hero-actions">
+        @if (!string.IsNullOrEmpty(it.PaymentUrl))
+        {
+            <a class="btn btn-light btn-lg" href="@it.PaymentUrl" target="_blank" rel="noopener noreferrer">
+                Abrir painel do fornecedor <Icon Name="external" Size="14" Stroke="2.2" />
+            </a>
+        }
+        <button type="button" class="btn btn-ghost btn-lg" @onclick="() => OnPay.InvokeAsync(it.Id)">Marcar como pago</button>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public DerivedItem Item { get; set; } = default!;
+    [Parameter] public DateOnly Today { get; set; }
+    [Parameter] public EventCallback<string> OnPay { get; set; }
+}

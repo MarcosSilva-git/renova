@@ -1,0 +1,69 @@
+@inject RatesService Rates
+
+<Modal Title="Ajustes" OnClose="OnClose">
+    <p class="muted">Cotações usadas para converter tudo para real (R$) nos totais.</p>
+    <div class="form-grid">
+        <label class="field">1 USD em R$ <input type="number" step="0.0001" min="0" @bind="_usd" /></label>
+        <label class="field">1 EUR em R$ <input type="number" step="0.0001" min="0" @bind="_eur" /></label>
+    </div>
+    <button type="button" class="btn btn-ghost" disabled="@_fetching" @onclick="FetchAsync">
+        @(_fetching ? "Buscando…" : "Buscar cotação atual")
+    </button>
+    @if (_status is not null)
+    {
+        <p class="muted small">@_status</p>
+    }
+
+    <hr />
+    <div class="danger-zone">
+        <div>
+            <strong>Apagar dados deste navegador</strong>
+            <p class="muted small">O arquivo .json salvo no seu computador não é apagado.</p>
+        </div>
+        <button type="button" class="btn btn-danger" @onclick="OnWipe">Apagar</button>
+    </div>
+
+    <footer class="dialog-foot">
+        <div class="spacer"></div>
+        <button type="button" class="btn btn-ghost" @onclick="OnClose">Cancelar</button>
+        <button type="button" class="btn btn-primary" disabled="@(!Valid)" @onclick="SaveAsync">Salvar</button>
+    </footer>
+</Modal>
+
+@code {
+    private decimal _usd;
+    private decimal _eur;
+    private bool _fetching;
+    private string? _status;
+
+    [Parameter, EditorRequired] public Settings Settings { get; set; } = default!;
+    [Parameter] public EventCallback<(decimal Usd, decimal Eur)> OnSave { get; set; }
+    [Parameter] public EventCallback OnWipe { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private bool Valid => _usd > 0 && _eur > 0;
+
+    protected override void OnInitialized()
+    {
+        _usd = Settings.Rates.GetValueOrDefault("USD");
+        _eur = Settings.Rates.GetValueOrDefault("EUR");
+    }
+
+    private async Task FetchAsync()
+    {
+        _fetching = true;
+        _status = null;
+        var quote = await Rates.FetchAsync();
+        _fetching = false;
+        if (quote is null)
+        {
+            _status = "Não foi possível buscar agora. Preencha manualmente.";
+            return;
+        }
+        _usd = Math.Round(quote.Usd, 4);
+        _eur = Math.Round(quote.Eur, 4);
+        _status = $"Cotação de {quote.Date} (Banco Central Europeu). Clique em Salvar para aplicar.";
+    }
+
+    private Task SaveAsync() => OnSave.InvokeAsync((_usd, _eur));
+}
