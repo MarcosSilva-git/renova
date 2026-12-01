@@ -243,4 +243,18 @@ public static class Urls
             ? trimmed
             : "";
     }
+
+    /// <summary>
+    /// Foto de perfil do Google (https://*.googleusercontent.com) ou vazio. Os pedidos de acesso são
+    /// escritos por quem pede; sem isso, qualquer endereço viraria uma imagem carregada no navegador do admin.
+    /// </summary>
+    public static string GooglePhoto(string? url)
+    {
+        var trimmed = url?.Trim() ?? "";
+        return Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
+            && uri.Scheme == Uri.UriSchemeHttps
+            && uri.Host.EndsWith(".googleusercontent.com", StringComparison.OrdinalIgnoreCase)
+            ? trimmed
+            : "";
+    }
 }

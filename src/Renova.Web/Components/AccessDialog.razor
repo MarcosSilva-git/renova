@@ -16,9 +16,9 @@
                     @foreach (var r in items)
                     {
                         <li @key="r.Uid">
-                            @if (!string.IsNullOrEmpty(r.Photo))
+                            @if (Urls.GooglePhoto(r.Photo) is { Length: > 0 } photo)
                             {
-                                <img class="access-avatar" src="@r.Photo" alt="" referrerpolicy="no-referrer" />
+                                <img class="access-avatar" src="@photo" alt="" referrerpolicy="no-referrer" />
                             }
                             else
                             {

@@ -61,7 +61,7 @@ export function registerShortcuts() {
 // ---------- nuvem (Firebase Auth + Firestore) ----------
 // O SDK é carregado sob demanda: se o CDN falhar, o resto do app continua funcionando offline.
 
-let fb = null;           // { auth, db, authMod, fsMod }
+let fb = null;           // { app, auth, db, authMod, fsMod }
 let unsubData = null;    // listener do documento de dados do usuário
 let unsubAccess = null;  // listener do pedido de acesso do próprio usuário
 let unsubList = null;    // listener da lista de pedidos (só admin)
@@ -103,6 +103,17 @@ function watchAccessList(dotnet) {
   }, (err) => console.error('[renova] lista de acessos', err));
 }
 
+// cache offline persistente: gravações feitas sem internet sobem quando a conexão volta
+function openDb(app, fsMod) {
+  try {
+    return fsMod.initializeFirestore(app, {
+      localCache: fsMod.persistentLocalCache({ tabManager: fsMod.persistentMultipleTabManager() }),
+    });
+  } catch {
+    return fsMod.getFirestore(app);
+  }
+}
+
 /** Inicializa o Firebase e avisa o .NET (OnAuthChanged, OnAccessChanged, OnCloudData, OnCloudError, OnAccessList). */
 export async function cloudInit(dotnet) {
   try {
@@ -125,16 +136,7 @@ export async function cloudInit(dotnet) {
       }
     }
     const auth = authMod.getAuth(app);
-    let db;
-    try {
-      // cache offline persistente: gravações feitas sem internet sobem quando a conexão volta
-      db = fsMod.initializeFirestore(app, {
-        localCache: fsMod.persistentLocalCache({ tabManager: fsMod.persistentMultipleTabManager() }),
-      });
-    } catch {
-      db = fsMod.getFirestore(app);
-    }
-    fb = { auth, db, authMod, fsMod };
+    fb = { app, auth, db: openDb(app, fsMod), authMod, fsMod };
     authMod.getRedirectResult(auth).catch(() => {});
 
     authMod.onAuthStateChanged(auth, (user) => {
@@ -156,8 +158,9 @@ export async function cloudInit(dotnet) {
           try {
             await fsMod.setDoc(accessDoc(user.uid), {
               email: user.email ?? '',
-              name: user.displayName ?? '',
-              photo: user.photoURL ?? '',
+              // limites iguais aos de firestore.rules
+              name: (user.displayName ?? '').slice(0, 100),
+              photo: (user.photoURL ?? '').length <= 500 ? (user.photoURL ?? '') : '',
               status: 'pending',
               requestedAt: fsMod.serverTimestamp(),
             });
@@ -204,9 +207,28 @@ export async function cloudSignIn() {
   }
 }
 
+/**
+ * Sai da conta e apaga a cópia offline do Firestore (IndexedDB), para os dados não ficarem
+ * no aparelho depois de sair (ex.: computador compartilhado).
+ */
 export async function cloudSignOut() {
   stopListeners();
-  if (fb) await fb.authMod.signOut(fb.auth);
+  if (!fb) return;
+  const { app, auth, authMod, fsMod } = fb;
+  // dá uma chance para gravações pendentes subirem antes de sair
+  await Promise.race([
+    fsMod.waitForPendingWrites(fb.db).catch(() => {}),
+    new Promise((r) => setTimeout(r, 3000)),
+  ]);
+  await authMod.signOut(auth);
+  try {
+    await fsMod.terminate(fb.db);
+    await fsMod.clearIndexedDbPersistence(fb.db);
+  } catch (err) {
+    // outra aba aberta segura o cache; ele é apagado quando a última aba sair
+    console.warn('[renova] cache offline não apagado', err?.code ?? err);
+  }
+  fb.db = openDb(app, fsMod);
 }
 
 /** Grava o JSON inteiro no documento do usuário. Resolve quando o servidor confirma. */

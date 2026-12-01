@@ -22,20 +22,32 @@ service cloud.firestore {
         || get(/databases/$(database)/documents/access/$(request.auth.uid)).data.status == "approved";
     }
 
-    // Pedidos de acesso: o próprio usuário cria o seu (sempre como "pending");
-    // só o administrador lista, aprova, bloqueia ou remove.
+    // Pedidos de acesso: o próprio usuário cria o seu (sempre como "pending", só com os campos
+    // esperados e tamanhos limitados); só o administrador lista, aprova, bloqueia ou remove.
     match /access/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow create: if signedIn()
         && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly(["email", "name", "photo", "status", "requestedAt"])
         && request.resource.data.status == "pending"
-        && request.resource.data.email == request.auth.token.email;
-      allow update, delete: if isAdmin();
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100
+        && request.resource.data.photo is string && request.resource.data.photo.size() <= 500
+        && request.resource.data.requestedAt == request.time;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "decidedAt"])
+        && request.resource.data.status in ["pending", "approved", "blocked"];
+      allow delete: if isAdmin();
     }
 
-    // Dados de cada usuário: só ele mesmo, e só depois de aprovado.
-    match /users/{uid}/{document=**} {
-      allow read, write: if signedIn() && request.auth.uid == uid && isApproved();
+    // Dados de cada usuário: só ele mesmo, só depois de aprovado e só o documento do Renova
+    // (nada de criar outras coleções para ocupar a cota do projeto).
+    match /users/{uid}/renova/data {
+      allow read: if signedIn() && request.auth.uid == uid && isApproved();
+      allow create, update: if signedIn() && request.auth.uid == uid && isApproved()
+        && request.resource.data.keys().hasOnly(["json", "updatedAt", "savedAt"])
+        && request.resource.data.json is string;
     }
   }
 }
