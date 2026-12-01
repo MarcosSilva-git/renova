@@ -8,7 +8,7 @@
     var view = State.BuildView(today);
 }
 
-@if (!State.Loaded || State.CloudStatus == CloudStatus.Connecting)
+@if (!State.Loaded || State.CloudStatus == CloudStatus.Connecting || State.WaitingCloudData)
 {
     <div class="boot"><div><div class="boot-mark"></div>Carregando o Renova…</div></div>
 }

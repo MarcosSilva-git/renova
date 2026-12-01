@@ -68,6 +68,19 @@ public sealed class AppState(RenovaJs js, RatesService rates)
     public event Action? Changed;
     private void Notify() => Changed?.Invoke();
 
+    // Depois de entrar, sem nada salvo no aparelho (ex.: logo após sair e entrar de novo), a tela
+    // espera o primeiro retorno da nuvem em vez de mostrar o painel vazio por um instante.
+    private bool _cloudAnswered;
+    private int _authGeneration;
+    private static readonly TimeSpan CloudWaitLimit = TimeSpan.FromSeconds(8);
+
+    /// <summary>Conectado e aprovado, sem dados locais, esperando os dados da nuvem.</summary>
+    public bool WaitingCloudData =>
+        CloudEmail is not null
+        && (IsAdmin || Access == AccessStatus.Approved)
+        && !_cloudAnswered
+        && Data.Items.Count == 0 && Data.Payments.Count == 0;
+
     // ------------------------------------------------------------ início
 
     public async Task InitializeAsync()
@@ -348,6 +361,18 @@ public sealed class AppState(RenovaJs js, RatesService rates)
         Access = AccessStatus.Unknown;
         AccessRequests = [];
         _accessListLoaded = false;
+        _cloudAnswered = false;
+        var generation = ++_authGeneration;
+        if (email is not null)
+        {
+            // sem internet a nuvem pode demorar a responder: não prende a tela de carregamento
+            _ = Task.Delay(CloudWaitLimit).ContinueWith(_ =>
+            {
+                if (generation != _authGeneration || _cloudAnswered) return;
+                _cloudAnswered = true;
+                Notify();
+            }, TaskScheduler.Current);
+        }
         if (email is null)
         {
             _cloudCts?.Cancel();
@@ -426,6 +451,7 @@ public sealed class AppState(RenovaJs js, RatesService rates)
     [JSInvokable]
     public Task OnCloudError(string code)
     {
+        _cloudAnswered = true;
         CloudStatus = CloudStatus.Error;
         CloudError = code == "permission-denied"
             ? "Acesso negado pelo Firestore. Confira as regras de segurança."
@@ -441,6 +467,7 @@ public sealed class AppState(RenovaJs js, RatesService rates)
     [JSInvokable]
     public async Task OnCloudData(string? json)
     {
+        _cloudAnswered = true;
         var localHasData = Data.Items.Count > 0 || Data.Payments.Count > 0;
 
         if (json is null)
