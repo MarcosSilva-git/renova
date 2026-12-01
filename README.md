@@ -47,15 +47,16 @@ Controle pessoal de assinaturas e vencimentos (domínios, VPS, softwares, servi�
 2. Authentication → Configurações → Domínios autorizados → `renova.katiauman.com.br` (o `localhost` já vem liberado).
 3. Firestore Database (edição Standard, banco `(default)`) com as regras de `firestore.rules`.
 
-### App Check (opcional, recomendado)
+### App Check
 
-Impede que a configuração pública do Firebase seja usada fora do site:
+Impede que a configuração pública do Firebase seja usada fora do site. Usa o **Fraud Defense**
+(antigo reCAPTCHA Enterprise; o reCAPTCHA clássico foi descontinuado no App Check).
 
-1. Crie uma chave **reCAPTCHA v3** em https://www.google.com/recaptcha/admin com o domínio `renova.katiauman.com.br`
-   (e `localhost` para testes).
-2. No Firebase: **App Check → Apps → renova-web → reCAPTCHA v3**, cole a *chave secreta* e salve.
-3. Em `src/Renova.Web/wwwroot/js/renova.js`, preencha `APP_CHECK_SITE_KEY` com a *chave do site* e publique.
-4. Depois de conferir as métricas no App Check por alguns dias, clique em **Aplicar** (enforce) para o Firestore.
+1. Chave do site criada no projeto `renova-web` do Google Cloud, com os domínios `renova.katiauman.com.br` e `localhost`.
+2. Firebase: **App Check → Apps → renova-web → Fraud Defense**, com a chave do site.
+3. A mesma chave do site está em `APP_CHECK_SITE_KEY`, em `src/Renova.Web/wwwroot/js/renova.js` (ela é pública).
+4. Depois de conferir em **App Check → APIs** que as requisições ao Firestore aparecem como verificadas,
+   clique em **Aplicar** (enforce).
 
 ## Rodando
 

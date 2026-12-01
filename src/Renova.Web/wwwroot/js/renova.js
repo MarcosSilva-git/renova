@@ -12,9 +12,9 @@ const FIREBASE_CONFIG = {
   appId: '1:323395812573:web:41d8503a2dd72dc91caf34',
 };
 
-// App Check (reCAPTCHA v3): impede que a configuração pública seja usada fora deste site.
-// Deixe vazio até registrar o site no reCAPTCHA e no Firebase (veja o README, seção App Check).
-const APP_CHECK_SITE_KEY = '';
+// App Check com Fraud Defense (antigo reCAPTCHA Enterprise): impede que a configuração pública
+// seja usada fora deste site. Esta é a chave do SITE (pública); nada secreto fica no código.
+const APP_CHECK_SITE_KEY = '6LcpTDwuAAAAAPF4c_jkA-EqP10inUU1LGgsitqm';
 
 // Administrador: aprova os outros acessos. Precisa ser o mesmo e-mail de firestore.rules
 // (aqui só decide o que a tela mostra; quem garante a segurança são as regras).
@@ -117,7 +117,7 @@ export async function cloudInit(dotnet) {
       try {
         const acMod = await import(`${base}/firebase-app-check.js`);
         acMod.initializeAppCheck(app, {
-          provider: new acMod.ReCaptchaV3Provider(APP_CHECK_SITE_KEY),
+          provider: new acMod.ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY),
           isTokenAutoRefreshEnabled: true,
         });
       } catch (err) {
