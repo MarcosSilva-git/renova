@@ -1,5 +1,5 @@
-@* Linha do tempo dos próximos 60 dias. Vencimentos próximos (até ClusterDays de distância) viram um
-   só marcador com a quantidade, para os nomes não se sobreporem; os grupos alternam acima/abaixo. *@
+@* Linha do tempo dos próximos 60 dias. Vencimentos próximos (até ClusterDays de distância) viram uma
+   barra esticada do primeiro ao último, com a quantidade no texto; os marcadores alternam acima/abaixo. *@
 @{
     var groups = BuildGroups();
 }
@@ -22,14 +22,15 @@
                 var left = Math.Max(0, first.Days) / (double)Window * 100;
                 var single = g.Items.Count == 1;
                 var title = string.Join("\n", g.Items.Select(i => $"{i.Item.Name} — {DateLabel(i)}"));
-                <div class="pt @g.UrgencyClass @(k % 2 == 1 ? "below" : "")" style="left:@(Format.Css(left))%" title="@title" @key="first.Item.Id">
+                <div class="pt @g.UrgencyClass @(k % 2 == 1 ? "below" : "") @(single ? "" : "range")"
+                     style="left:@(Format.Css(left))%;@(single ? "" : $"width:{Format.Css(SpanPercent(g))}%")" title="@title" @key="first.Item.Id">
                     @if (single)
                     {
                         <i class="dot"></i>
                     }
                     else
                     {
-                        <i class="dot dot-count mono">@g.Items.Count</i>
+                        <i class="range-bar"></i>
                     }
                     <span class="pt-label">
                         <b>@(single ? first.Item.Name : $"{g.Items.Count} vencimentos")</b>
@@ -73,6 +74,10 @@
         }
         return groups;
     }
+
+    /// <summary>Largura do grupo na linha: do primeiro ao último vencimento.</summary>
+    private static double SpanPercent(Group g) =>
+        (Math.Max(0, g.Items[^1].Days) - Math.Max(0, g.Items[0].Days)) / (double)Window * 100;
 
     private string DateLabel(DerivedItem i) => i.Days < 0 ? "vencido" : Format.ShortDate(i.Item.NextDue, Today);
 

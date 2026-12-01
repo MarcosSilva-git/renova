@@ -433,10 +433,10 @@ fieldset.share legend { padding: 0 6px; font-size: 12px; color: var(--muted); fo
 }
 .swatch[aria-checked="true"] { border-color: var(--text); box-shadow: 0 0 0 2px var(--bg) inset; }
 
-/* ---------- linha do tempo: marcador com quantidade ---------- */
-.pt .dot-count {
-  left: -11px; top: 46px; width: 22px; height: 22px; display: grid; place-items: center;
-  font-size: 11px; font-weight: 700; font-style: normal; color: var(--accent-ink);
+/* ---------- linha do tempo: grupo esticado pelo período ---------- */
+.pt.range .range-bar {
+  position: absolute; left: -6px; right: -6px; top: 51px; height: 12px; border-radius: 6px;
+  background: var(--u); box-shadow: 0 0 0 4px var(--surface), 0 0 0 5px var(--u-soft);
 }
-.pt[title] { cursor: help; }
+.pt.range .pt-label { left: 50%; }
 .pt-label b { max-width: 140px; }
