@@ -9,7 +9,7 @@ Controle pessoal de assinaturas e vencimentos (domínios, VPS, softwares, servi�
 - Linha do tempo dos próximos 60 dias
 - Custo mensal e anual convertido para R$ (USD e EUR com cotação editável ou buscada na hora)
 - "Marcar pago" avança o vencimento um ciclo e registra no histórico, com desfazer
-- Ciclos mensal, trimestral, semestral, anual e bienal
+- Ciclos mensal, bimestral, trimestral, semestral, anual e bienal
 - Filtro por categoria e busca (⌘K / Ctrl+K)
 - Tela de login com Google e sincronização entre aparelhos (Firebase)
 - Controle de acesso: outras contas pedem acesso e o administrador aprova, recusa ou bloqueia na tela **Acessos**
@@ -145,5 +145,5 @@ Decisões:
 
 - `category`: id de uma categoria de `categories` (padrão: `dominio` · `servidor` · `armazenamento` · `assinatura` · `software` · `outro`)
 - `categories`: `[{ "id", "label", "color" }]` — as categorias do usuário
-- `cycle`: `monthly` · `quarterly` · `semiannual` · `yearly` · `biennial`
+- `cycle`: `monthly` · `bimonthly` · `quarterly` · `semiannual` · `yearly` · `biennial`
 - `currency`: `BRL` · `USD` · `EUR`

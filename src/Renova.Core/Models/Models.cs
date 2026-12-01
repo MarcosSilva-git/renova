@@ -6,6 +6,7 @@ namespace Renova.Core.Models;
 public enum Cycle
 {
     [JsonStringEnumMemberName("monthly")] Monthly,
+    [JsonStringEnumMemberName("bimonthly")] Bimonthly,
     [JsonStringEnumMemberName("quarterly")] Quarterly,
     [JsonStringEnumMemberName("semiannual")] Semiannual,
     [JsonStringEnumMemberName("yearly")] Yearly,

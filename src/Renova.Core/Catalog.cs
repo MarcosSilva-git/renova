@@ -11,6 +11,7 @@ public static class Catalog
     public static readonly IReadOnlyList<CycleInfo> Cycles =
     [
         new(Cycle.Monthly, "monthly", "Mensal", "/mês", 1),
+        new(Cycle.Bimonthly, "bimonthly", "Bimestral", "/bim", 2),
         new(Cycle.Quarterly, "quarterly", "Trimestral", "/tri", 3),
         new(Cycle.Semiannual, "semiannual", "Semestral", "/sem", 6),
         new(Cycle.Yearly, "yearly", "Anual", "/ano", 12),

@@ -17,6 +17,8 @@ public class RulesTests
     [InlineData("2026-01-31", Cycle.Monthly, "2026-02-28")]
     [InlineData("2028-01-31", Cycle.Monthly, "2028-02-29")]
     [InlineData("2026-11-30", Cycle.Quarterly, "2027-02-28")]
+    [InlineData("2026-12-31", Cycle.Bimonthly, "2027-02-28")]
+    [InlineData("2026-12-10", Cycle.Bimonthly, "2027-02-10")]
     [InlineData("2026-12-10", Cycle.Yearly, "2027-12-10")]
     [InlineData("2026-12-10", Cycle.Biennial, "2028-12-10")]
     public void NextDue_avanca_um_ciclo_respeitando_fim_do_mes(string from, Cycle cycle, string expected) =>
@@ -156,5 +158,21 @@ public class SerializerTests
 
         Assert.Equal(new[] { "novo", "só A", "só B" }, merged.Items.Select(i => i.Name).Order());
         Assert.Equal(2, merged.Payments.Count);
+    }
+}
+
+public class BimonthlyTests
+{
+    [Fact]
+    public void Bimestral_divide_por_dois_no_custo_mensal_e_vai_e_volta_no_json()
+    {
+        var today = new DateOnly(2026, 12, 1);
+        var item = new Item { Id = "b", Name = "x", Amount = 60, Currency = "BRL", Cycle = Cycle.Bimonthly, NextDue = today.AddDays(30) };
+
+        Assert.Equal(30m, Rules.Derive(item, new Settings(), today).MonthlyBase);
+
+        var json = DataSerializer.Serialize(new RenovaData { Items = [item] });
+        Assert.Contains("\"cycle\": \"bimonthly\"", json);
+        Assert.Equal(Cycle.Bimonthly, DataSerializer.Parse(json).Data!.Items[0].Cycle);
     }
 }
