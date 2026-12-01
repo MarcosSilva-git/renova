@@ -210,6 +210,24 @@ public class ItemsCardTests : ComponentTest
         Assert.Contains(tabs, t => t.StartsWith("Todos"));
         Assert.Contains(tabs, t => t.StartsWith("Domínio"));
     }
+
+    [Fact]
+    public void Categoria_some_da_linha_quando_filtro_e_ela()
+    {
+        var site = NewItem("silvadev.com.br", 20, 40, "dominio");
+        site.Provider = "Registro.br";
+        var items = new[] { D(site) }.ToList();
+
+        string Sub(string filter) => RenderComponent<ItemsCard>(ps => ps
+            .Add(p => p.Items, items)
+            .Add(p => p.Visible, items)
+            .Add(p => p.Categories, new RenovaData().Categories)
+            .Add(p => p.Filter, filter)
+            .Add(p => p.Today, Today)).Find(".item-sub").TextContent;
+
+        Assert.Equal("Registro.br · Domínio", Sub("all"));
+        Assert.Equal("Registro.br", Sub("dominio"));
+    }
 }
 
 public class CategoriesDialogTests : ComponentTest

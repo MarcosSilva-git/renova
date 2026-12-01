@@ -25,13 +25,18 @@
         @foreach (var d in Visible)
         {
             var it = d.Item;
-            var sub = string.Join(" · ", new[] { it.Provider, d.CategoryInfo.Label }.Where(s => !string.IsNullOrWhiteSpace(s)));
+            // Com o filtro numa categoria, repetir o nome dela em cada linha não acrescenta nada.
+            var catLabel = Filter == d.CategoryInfo.Key ? null : d.CategoryInfo.Label;
+            var sub = string.Join(" · ", new[] { it.Provider, catLabel }.Where(s => !string.IsNullOrWhiteSpace(s)));
             <div class="tr @d.UrgencyClass" @key="it.Id">
                 <div class="cell-item">
                     <span class="mono avatar" style="--cat:@d.CategoryInfo.Color">@Rules.Monogram(it)</span>
                     <div class="stack">
-                        <strong class="ellipsis">@it.Name</strong>
-                        <span class="muted small ellipsis">@sub</span>
+                        <strong class="ellipsis item-name">@it.Name</strong>
+                        @if (sub.Length > 0)
+                        {
+                            <span class="muted small ellipsis item-sub">@sub</span>
+                        }
                     </div>
                 </div>
                 <div class="cell-cycle">

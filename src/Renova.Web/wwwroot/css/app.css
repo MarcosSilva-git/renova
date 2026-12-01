@@ -184,11 +184,13 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
   .th { display: none; }
   .tr {
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "item due" "cycle price" "auto actions";
+    grid-template-areas: "item item" "cycle cycle" "due price" "auto actions";
     row-gap: 12px; padding: 16px 18px;
   }
   .cell-item { grid-area: item; }
-  .cell-due { grid-area: due; align-items: flex-end; }
+  .cell-due { grid-area: due; }
+  /* No celular o nome ocupa a linha toda e quebra em vez de cortar. */
+  .cell-item .item-name, .cell-item .item-sub { white-space: normal; overflow-wrap: anywhere; }
   .cell-cycle { grid-area: cycle; }
   .cell-price { grid-area: price; text-align: right; }
   .cell-auto { grid-area: auto; }
@@ -203,6 +205,10 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
   .hero-actions { min-width: 0; width: 100%; }
   .hero.empty { padding: 28px 22px; }
   .timeline { padding: 18px; }
+  /* Filtros numa linha só, com rolagem lateral. */
+  .tabs { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; min-width: 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex: none; white-space: nowrap; }
 }
 
 /* ---------- lateral ---------- */
