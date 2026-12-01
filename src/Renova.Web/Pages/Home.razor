@@ -74,7 +74,7 @@ else
                 <TimelineCard Items="view.Items" Today="today" />
             }
             <div class="grid-main">
-                <ItemsCard Items="view.Items" Archived="view.Archived" Visible="view.Visible" Filter="@State.Filter" Query="@State.Query" Today="today"
+                <ItemsCard Items="view.Items" Archived="view.Archived" Categories="State.Data.Categories" Visible="view.Visible" Filter="@State.Filter" Query="@State.Query" Today="today"
                            OnFilter="State.SetFilter" OnPay="PayAsync" OnEdit="EditItem" OnUnarchive="UnarchiveAsync" />
                 <aside class="aside">
                     <CategoryCard Items="view.Items" />
@@ -87,11 +87,15 @@ else
     @switch (_dialog)
     {
         case Dialog.Item:
-            <ItemDialog Item="_editing" Today="today" Providers="State.ProviderHints()" People="State.PeopleHints()" OnSave="SaveItemAsync" OnDelete="DeleteItemAsync" OnToggleArchive="ToggleArchiveAsync" OnClose="Close" />
+            <ItemDialog Item="_editing" Today="today" Providers="State.ProviderHints()" Categories="State.Data.Categories" People="State.PeopleHints()" OnSave="SaveItemAsync" OnDelete="DeleteItemAsync" OnToggleArchive="ToggleArchiveAsync" OnClose="Close" />
             break;
         case Dialog.Settings:
             <SettingsDialog Settings="State.Data.Settings" Email="@State.CloudEmail" RatesUpdatedAt="State.Data.Settings.RatesUpdatedAt"
-                            OnSave="SaveRatesAsync" OnBackup="BackupAsync" OnRestore="RestoreAsync" OnSignOut="SignOutAsync" OnClose="Close" />
+                            OnSave="SaveRatesAsync" OnBackup="BackupAsync" OnManageCategories="() => Open(Dialog.Categories)" OnRestore="RestoreAsync" OnSignOut="SignOutAsync" OnClose="Close" />
+            break;
+        case Dialog.Categories:
+            <CategoriesDialog Categories="State.Data.Categories" Usage="State.CategoryUsage" OnAdd="State.AddCategoryAsync"
+                              OnRemove="State.RemoveCategoryAsync" OnError="Toasts.Error" OnClose="Close" />
             break;
         case Dialog.Access:
             <AccessDialog Requests="State.AccessRequests" Today="today" OnSetStatus="State.SetAccessAsync"
@@ -106,7 +110,7 @@ else
 <ToastHost />
 
 @code {
-    private enum Dialog { None, Item, Settings, History, Access }
+    private enum Dialog { None, Item, Settings, History, Access, Categories }
 
     private Dialog _dialog = Dialog.None;
     private Item? _editing;

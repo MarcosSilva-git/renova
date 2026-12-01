@@ -13,6 +13,7 @@ public sealed class RawData
     public int? Version { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
     public RawSettings? Settings { get; set; }
+    public List<RawCategory?>? Categories { get; set; }
     public List<RawItem?>? Items { get; set; }
     public List<RawPayment?>? Payments { get; set; }
 }
@@ -21,6 +22,13 @@ public sealed class RawSettings
 {
     public Dictionary<string, decimal>? Rates { get; set; }
     public string? RatesUpdatedAt { get; set; }
+}
+
+public sealed class RawCategory
+{
+    public string? Id { get; set; }
+    public string? Label { get; set; }
+    public string? Color { get; set; }
 }
 
 public sealed class RawItem
@@ -121,7 +129,7 @@ public static class DataSerializer
                 Id = string.IsNullOrWhiteSpace(it.Id) ? NewId() : it.Id,
                 Name = it.Name?.Trim() ?? "",
                 Provider = it.Provider?.Trim() ?? "",
-                Category = Catalog.ParseCategory(it.Category) ?? Category.Outro,
+                Category = string.IsNullOrWhiteSpace(it.Category) ? "outro" : it.Category.Trim().ToLowerInvariant(),
                 Amount = it.Amount ?? 0,
                 Currency = Catalog.ParseCurrency(it.Currency),
                 Cycle = Catalog.ParseCycle(it.Cycle) ?? Cycle.Monthly,
@@ -163,10 +171,37 @@ public static class DataSerializer
                 data.Settings.Rates[upper] = rate;
         }
 
+        // categorias: as do arquivo (se houver) e qualquer uma usada por item mas ausente da lista
+        if (raw.Categories is { Count: > 0 })
+        {
+            data.Categories = raw.Categories
+                .Where(c => c is not null && !string.IsNullOrWhiteSpace(c.Id) && !string.IsNullOrWhiteSpace(c.Label))
+                .GroupBy(c => c!.Id!.Trim().ToLowerInvariant())
+                .Select(g => new CategoryDef
+                {
+                    Id = g.Key,
+                    Label = g.First()!.Label!.Trim(),
+                    Color = IsHexColor(g.First()!.Color) ? g.First()!.Color!.Trim() : "#6E747E",
+                })
+                .ToList();
+        }
+        foreach (var key in data.Items.Select(i => i.Category).Distinct())
+        {
+            if (!data.Categories.Any(c => c.Id == key))
+            {
+                var label = Catalog.DefaultCategories().FirstOrDefault(c => c.Id == key)?.Label ?? key;
+                var color = Catalog.DefaultCategories().FirstOrDefault(c => c.Id == key)?.Color ?? "#6E747E";
+                data.Categories.Add(new CategoryDef { Id = key, Label = label, Color = color });
+            }
+        }
+
         if (TryParseDate(raw.Settings?.RatesUpdatedAt, out var ratesDate)) data.Settings.RatesUpdatedAt = ratesDate;
 
         return new ImportResult(true, data, []);
     }
+
+    private static bool IsHexColor(string? value) =>
+        value is not null && System.Text.RegularExpressions.Regex.IsMatch(value.Trim(), "^#[0-9a-fA-F]{6}$");
 
     private static bool TryParseDate(string? value, out DateOnly date) =>
         DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date);

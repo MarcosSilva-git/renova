@@ -23,9 +23,13 @@
             <label class="field">
                 Categoria
                 <InputSelect @bind-Value="_form.Category">
-                    @foreach (var c in Catalog.Categories)
+                    @foreach (var c in Categories)
                     {
-                        <option value="@c.Category">@c.Label</option>
+                        <option value="@c.Id">@c.Label</option>
+                    }
+                    @if (!Categories.Any(c => c.Id == _form.Category))
+                    {
+                        <option value="@_form.Category">@_form.Category</option>
                     }
                 </InputSelect>
             </label>
@@ -132,6 +136,8 @@
     /// <summary>Fornecedores já usados (para sugerir no campo), com o último link de pagamento e categoria.</summary>
     [Parameter] public IReadOnlyList<ProviderHint> Providers { get; set; } = [];
 
+    [Parameter] public IReadOnlyList<CategoryDef> Categories { get; set; } = [];
+
     /// <summary>Pessoas já usadas em "Com quem" / "Quem paga" (para sugerir no campo).</summary>
     [Parameter] public IReadOnlyList<string> People { get; set; } = [];
     [Parameter] public EventCallback<Item> OnSave { get; set; }
@@ -148,7 +154,7 @@
         if (hint is null) return;
         _form.Provider = hint.Name;
         if (string.IsNullOrWhiteSpace(_form.PaymentUrl)) _form.PaymentUrl = hint.PaymentUrl;
-        if (!IsEdit) _form.Category = hint.Category;
+        if (!IsEdit && Categories.Any(c => c.Id == hint.Category)) _form.Category = hint.Category;
     }
 
     private static readonly (ShareMode Mode, string Label)[] ShareOptions =
@@ -178,7 +184,11 @@
     protected override void OnInitialized()
     {
         _form = Item is null
-            ? new ItemForm { NextDue = Today }
+            ? new ItemForm
+            {
+                NextDue = Today,
+                Category = Categories.Any(c => c.Id == "assinatura") ? "assinatura" : Categories.FirstOrDefault()?.Id ?? "outro",
+            }
             : new ItemForm
             {
                 Name = Item.Name,
@@ -221,7 +231,7 @@
         [Required(ErrorMessage = "Informe o nome.")]
         public string Name { get; set; } = "";
         public string Provider { get; set; } = "";
-        public Category Category { get; set; } = Category.Assinatura;
+        public string Category { get; set; } = "assinatura";
 
         [Required(ErrorMessage = "Informe o valor.")]
         [Range(typeof(decimal), "0", "10000000", ErrorMessage = "Valor inválido.")]

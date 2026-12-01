@@ -112,7 +112,8 @@ public class SerializerTests
         var it = Assert.Single(result.Data!.Items);
         Assert.Equal(10m, it.Amount);
         Assert.Equal(Cycle.Monthly, it.Cycle);
-        Assert.Equal(Category.Outro, it.Category);
+        Assert.Equal("???", it.Category);
+        Assert.Contains(result.Data.Categories, c => c.Id == "???"); // categoria desconhecida é preservada
         Assert.Equal("", it.PaymentUrl);
         Assert.False(string.IsNullOrEmpty(it.Id));
     }

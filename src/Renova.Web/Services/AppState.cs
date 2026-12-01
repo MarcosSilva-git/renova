@@ -21,7 +21,7 @@ public sealed record DashboardView(
     List<MonthlySpend> Spend);
 
 /// <summary>Fornecedor já usado: nome como foi digitado, último link de pagamento e categoria.</summary>
-public sealed record ProviderHint(string Name, string PaymentUrl, Category Category);
+public sealed record ProviderHint(string Name, string PaymentUrl, string Category);
 
 public sealed record PaidResult(string Name, DateOnly NextDue, Func<Task> Undo);
 
@@ -238,6 +238,32 @@ public sealed class AppState(RenovaJs js, RatesService rates)
         if (quote is null) return;
         var date = DateOnly.TryParse(quote.Date, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : Rules.Today();
         await SetRatesAsync(Math.Round(quote.Usd, 4), Math.Round(quote.Eur, 4), Rules.Today() > date ? Rules.Today() : date);
+    }
+
+    // ------------------------------------------------------------ categorias
+
+    public int CategoryUsage(string id) => DataOps.CategoryUsage(Data, id);
+
+    /// <summary>null = criada; senão, o motivo.</summary>
+    public async Task<string?> AddCategoryAsync(string label, string color)
+    {
+        label = label.Trim();
+        if (label.Length == 0) return "Dê um nome para a categoria.";
+        if (label.Length > 30) return "Use até 30 caracteres.";
+        if (Data.Categories.Any(c => string.Equals(c.Label, label, StringComparison.CurrentCultureIgnoreCase)))
+            return "Já existe uma categoria com esse nome.";
+        await CommitAsync(d => DataOps.AddCategory(d, label, color));
+        return null;
+    }
+
+    /// <summary>null = excluída; senão, o motivo.</summary>
+    public async Task<string?> RemoveCategoryAsync(string id)
+    {
+        var usage = CategoryUsage(id);
+        if (usage > 0) return usage == 1 ? "Está em uso por 1 item." : $"Está em uso por {usage} itens.";
+        await CommitAsync(d => DataOps.RemoveCategory(d, id));
+        if (Filter == id) Filter = "all";
+        return null;
     }
 
     /// <summary>Arquiva (some do painel e dos totais) ou reativa um item.</summary>

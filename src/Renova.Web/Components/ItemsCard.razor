@@ -1,9 +1,9 @@
 @{
     var tabs = new List<(string Key, string Label, int Count)> { ("all", "Todos", Items.Count) };
-    foreach (var cat in Catalog.Categories)
+    foreach (var cat in Categories)
     {
-        var n = Items.Count(i => i.Item.Category == cat.Category);
-        if (n > 0) tabs.Add((cat.Key, cat.Label, n));
+        var n = Items.Count(i => i.CategoryInfo.Key == cat.Id);
+        if (n > 0) tabs.Add((cat.Id, cat.Label, n));
     }
     if (Archived.Count > 0) tabs.Add(("archived", "Arquivados", Archived.Count));
     var showingArchived = Filter == "archived";
@@ -90,6 +90,7 @@
     [Parameter, EditorRequired] public List<DerivedItem> Items { get; set; } = [];
     [Parameter, EditorRequired] public List<DerivedItem> Visible { get; set; } = [];
     [Parameter] public List<DerivedItem> Archived { get; set; } = [];
+    [Parameter] public IReadOnlyList<CategoryDef> Categories { get; set; } = [];
     [Parameter] public EventCallback<string> OnUnarchive { get; set; }
     [Parameter] public string Filter { get; set; } = "all";
     [Parameter] public string Query { get; set; } = "";

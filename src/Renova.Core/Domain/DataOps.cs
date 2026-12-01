@@ -23,9 +23,42 @@ public static class DataOps
         {
             UpdatedAt = current.UpdatedAt,
             Settings = incomingNewer ? incoming.Settings : current.Settings,
+            Categories = MergeCategories(current.Categories, incoming.Categories, incomingNewer),
             Items = [.. items.Values],
             Payments = [.. payments.Values.OrderByDescending(p => p.Date)],
         };
+    }
+
+    /// <summary>Junta as categorias por id; nomes/cores do lado mais recente.</summary>
+    private static List<CategoryDef> MergeCategories(List<CategoryDef> current, List<CategoryDef> incoming, bool incomingNewer)
+    {
+        var (first, second) = incomingNewer ? (incoming, current) : (current, incoming);
+        var result = new List<CategoryDef>(first);
+        foreach (var c in second)
+            if (!result.Any(r => string.Equals(r.Id, c.Id, StringComparison.OrdinalIgnoreCase))) result.Add(c);
+        return result;
+    }
+
+    /// <summary>Cria uma categoria. Devolve a categoria criada ou null se o nome for inválido/repetido.</summary>
+    public static CategoryDef? AddCategory(RenovaData data, string label, string color)
+    {
+        label = label.Trim();
+        if (label.Length is 0 or > 30) return null;
+        if (data.Categories.Any(c => string.Equals(c.Label, label, StringComparison.CurrentCultureIgnoreCase))) return null;
+        var def = new CategoryDef { Id = Catalog.NewCategoryId(label, data.Categories), Label = label, Color = color };
+        data.Categories.Add(def);
+        return def;
+    }
+
+    /// <summary>Quantos itens (ativos ou arquivados) usam a categoria.</summary>
+    public static int CategoryUsage(RenovaData data, string id) =>
+        data.Items.Count(i => string.Equals(i.Category, id, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Exclui a categoria se nenhum item usar. Devolve true se excluiu.</summary>
+    public static bool RemoveCategory(RenovaData data, string id)
+    {
+        if (CategoryUsage(data, id) > 0) return false;
+        return data.Categories.RemoveAll(c => string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase)) > 0;
     }
 
     /// <summary>
@@ -50,7 +83,7 @@ public static class DataOps
     public static RenovaData Sample(DateOnly today)
     {
         var now = DateTimeOffset.UtcNow;
-        Item Make(string name, string provider, Category cat, decimal amount, string currency, Cycle cycle, int inDays, bool auto = true, string url = "") => new()
+        Item Make(string name, string provider, string cat, decimal amount, string currency, Cycle cycle, int inDays, bool auto = true, string url = "") => new()
         {
             Id = DataSerializer.NewId(),
             Name = name,
@@ -71,12 +104,12 @@ public static class DataOps
             UpdatedAt = now,
             Items =
             [
-                Make("VPS · produção", "Hetzner Cloud", Category.Servidor, 4.51m, "EUR", Cycle.Monthly, 4, url: "https://console.hetzner.cloud"),
-                Make("meudominio.com.br", "Registro.br", Category.Dominio, 40m, "BRL", Cycle.Yearly, 7, auto: false, url: "https://registro.br"),
-                Make("E-mail profissional", "Google Workspace", Category.Assinatura, 35m, "BRL", Cycle.Monthly, 11),
-                Make("Backups off-site", "Backblaze B2", Category.Armazenamento, 6m, "USD", Cycle.Monthly, 19),
-                Make("Copilot", "GitHub", Category.Software, 10m, "USD", Cycle.Monthly, 22),
-                Make("portfolio.dev", "Cloudflare Registrar", Category.Dominio, 12.2m, "USD", Cycle.Yearly, 46, auto: false),
+                Make("VPS · produção", "Hetzner Cloud", "servidor", 4.51m, "EUR", Cycle.Monthly, 4, url: "https://console.hetzner.cloud"),
+                Make("meudominio.com.br", "Registro.br", "dominio", 40m, "BRL", Cycle.Yearly, 7, auto: false, url: "https://registro.br"),
+                Make("E-mail profissional", "Google Workspace", "assinatura", 35m, "BRL", Cycle.Monthly, 11),
+                Make("Backups off-site", "Backblaze B2", "armazenamento", 6m, "USD", Cycle.Monthly, 19),
+                Make("Copilot", "GitHub", "software", 10m, "USD", Cycle.Monthly, 22),
+                Make("portfolio.dev", "Cloudflare Registrar", "dominio", 12.2m, "USD", Cycle.Yearly, 46, auto: false),
             ],
         };
     }

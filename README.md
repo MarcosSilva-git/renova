@@ -15,6 +15,7 @@ Controle pessoal de assinaturas e vencimentos (domínios, VPS, softwares, servi�
 - Controle de acesso: outras contas pedem acesso e o administrador aprova, recusa ou bloqueia na tela **Acessos**
 - Quem paga: **só eu**, **dividido** entre N pessoas (só a sua parte entra no custo) ou **outra pessoa** (você só controla o vencimento)
 - Campo Fornecedor sugere os fornecedores já usados (e preenche o link de pagamento)
+- Categorias próprias: criar e excluir (só as que não estão em uso) em Ajustes → Categorias
 - Arquivar itens (some do painel e dos totais, mantém o histórico) e reativar depois
 - Histórico de pagamentos com exclusão (o último pagamento de um item volta o vencimento)
 - Gráfico de gastos pagos por mês (últimos 12 meses)
@@ -142,6 +143,7 @@ Decisões:
 }
 ```
 
-- `category`: `dominio` · `servidor` · `armazenamento` · `assinatura` · `software` · `outro`
+- `category`: id de uma categoria de `categories` (padrão: `dominio` · `servidor` · `armazenamento` · `assinatura` · `software` · `outro`)
+- `categories`: `[{ "id", "label", "color" }]` — as categorias do usuário
 - `cycle`: `monthly` · `quarterly` · `semiannual` · `yearly` · `biennial`
 - `currency`: `BRL` · `USD` · `EUR`

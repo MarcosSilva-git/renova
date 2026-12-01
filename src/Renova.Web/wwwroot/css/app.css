@@ -415,3 +415,20 @@ fieldset.share legend { padding: 0 6px; font-size: 12px; color: var(--muted); fo
 /* lista: valor não quebra no meio ("R$ / 100,00") */
 .cell-price { white-space: nowrap; }
 .cell-price .my-part { white-space: normal; }
+
+/* ---------- categorias ---------- */
+.category-list { list-style: none; margin: 0 0 18px; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.category-list li { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 14px; border-top: 1px solid var(--line); }
+.category-list li:first-child { border-top: 0; }
+.category-list .stack { flex: 1; }
+.category-list .btn-icon-sm:disabled { opacity: .35; cursor: not-allowed; }
+.category-list .btn-icon-sm:not(:disabled):hover { color: var(--red); }
+.sq-lg { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+.category-new { display: flex; flex-direction: column; gap: 12px; }
+.category-new .dialog-foot { margin-top: 4px; align-items: center; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch {
+  width: 28px; height: 28px; border-radius: 8px; border: 2px solid transparent; cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25);
+}
+.swatch[aria-checked="true"] { border-color: var(--text); box-shadow: 0 0 0 2px var(--bg) inset; }

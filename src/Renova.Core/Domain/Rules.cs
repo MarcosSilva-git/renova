@@ -29,7 +29,7 @@ public static class Rules
         return settings.Rates.TryGetValue(currency, out var rate) && rate > 0 ? rate : null;
     }
 
-    public static DerivedItem Derive(Item item, Settings settings, DateOnly today)
+    public static DerivedItem Derive(Item item, Settings settings, DateOnly today, IEnumerable<CategoryDef>? categories = null)
     {
         var cycle = Catalog.Of(item.Cycle);
         var days = DaysUntil(item.NextDue, today);
@@ -38,7 +38,7 @@ public static class Rules
         return new DerivedItem(
             item,
             cycle,
-            Catalog.Of(item.Category),
+            Catalog.Resolve(categories ?? Catalog.DefaultCategories(), item.Category),
             days,
             UrgencyFor(days),
             rate is null ? null : item.Amount * rate.Value / cycle.Months,
@@ -49,7 +49,7 @@ public static class Rules
     public static List<DerivedItem> DeriveAll(RenovaData data, DateOnly today) =>
         data.Items
             .Where(i => !i.Archived)
-            .Select(i => Derive(i, data.Settings, today))
+            .Select(i => Derive(i, data.Settings, today, data.Categories))
             .OrderBy(d => d.Days)
             .ThenBy(d => d.Item.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
@@ -57,7 +57,7 @@ public static class Rules
     public static List<DerivedItem> DeriveArchived(RenovaData data, DateOnly today) =>
         data.Items
             .Where(i => i.Archived)
-            .Select(i => Derive(i, data.Settings, today))
+            .Select(i => Derive(i, data.Settings, today, data.Categories))
             .OrderBy(d => d.Item.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 

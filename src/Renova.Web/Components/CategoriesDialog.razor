@@ -1,0 +1,97 @@
+@* Criar e excluir categorias. Só dá para excluir as que nenhum item usa (nem arquivado). *@
+<Modal Title="Categorias" OnClose="OnClose">
+    <ul class="category-list">
+        @foreach (var c in Categories)
+        {
+            var usage = Usage?.Invoke(c.Id) ?? 0;
+            var usageText = usage == 0 ? "Sem itens" : usage == 1 ? "1 item" : $"{usage} itens";
+            <li @key="c.Id">
+                <i class="sq sq-lg" style="background:@c.Color"></i>
+                <div class="stack">
+                    <strong class="ellipsis">@c.Label</strong>
+                    <span class="muted small">@usageText</span>
+                </div>
+                <button type="button" class="btn btn-ghost btn-icon btn-icon-sm" disabled="@(usage > 0 || _busy)"
+                        title="@(usage > 0 ? "Em uso: mude os itens de categoria para poder excluir" : "Excluir categoria")"
+                        aria-label="@($"Excluir categoria {c.Label}")" @onclick="() => RemoveAsync(c)">
+                    <Icon Name="trash" Size="14" />
+                </button>
+            </li>
+        }
+    </ul>
+
+    <form class="category-new" @onsubmit="AddAsync" @onsubmit:preventDefault="true">
+        <label class="field">
+            Nova categoria
+            <input @bind="_label" @bind:event="oninput" maxlength="30" placeholder="ex.: Streaming" autocomplete="off" />
+        </label>
+        <div class="swatches" role="radiogroup" aria-label="Cor da categoria">
+            @foreach (var color in Catalog.CategoryColors)
+            {
+                <button type="button" class="swatch" role="radio" aria-checked="@(_color == color ? "true" : "false")"
+                        aria-label="@($"Cor {color}")" style="background:@color" @onclick="() => _color = color"></button>
+            }
+        </div>
+        <footer class="dialog-foot">
+            <span class="muted small">Categorias em uso não podem ser excluídas.</span>
+            <div class="spacer"></div>
+            <button type="submit" class="btn btn-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_label))">Adicionar</button>
+        </footer>
+    </form>
+</Modal>
+
+@code {
+    private string _label = "";
+    private string _color = Catalog.CategoryColors[6];
+    private bool _busy;
+
+    [Parameter, EditorRequired] public IReadOnlyList<CategoryDef> Categories { get; set; } = [];
+    [Parameter] public Func<string, int>? Usage { get; set; }
+    [Parameter] public Func<string, string, Task<string?>>? OnAdd { get; set; }
+    [Parameter] public Func<string, Task<string?>>? OnRemove { get; set; }
+    [Parameter] public EventCallback<string> OnError { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override void OnInitialized()
+    {
+        // sugere uma cor que ainda não foi usada
+        _color = Catalog.CategoryColors.FirstOrDefault(c => Categories.All(x => !string.Equals(x.Color, c, StringComparison.OrdinalIgnoreCase)))
+                 ?? Catalog.CategoryColors[6];
+    }
+
+    private async Task AddAsync()
+    {
+        if (OnAdd is null || string.IsNullOrWhiteSpace(_label)) return;
+        _busy = true;
+        try
+        {
+            var error = await OnAdd(_label, _color);
+            if (error is not null)
+            {
+                await OnError.InvokeAsync(error);
+                return;
+            }
+            _label = "";
+            OnInitialized();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RemoveAsync(CategoryDef c)
+    {
+        if (OnRemove is null) return;
+        _busy = true;
+        try
+        {
+            var error = await OnRemove(c.Id);
+            if (error is not null) await OnError.InvokeAsync(error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

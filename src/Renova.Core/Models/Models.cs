@@ -12,16 +12,6 @@ public enum Cycle
     [JsonStringEnumMemberName("biennial")] Biennial,
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter<Category>))]
-public enum Category
-{
-    [JsonStringEnumMemberName("dominio")] Dominio,
-    [JsonStringEnumMemberName("servidor")] Servidor,
-    [JsonStringEnumMemberName("armazenamento")] Armazenamento,
-    [JsonStringEnumMemberName("assinatura")] Assinatura,
-    [JsonStringEnumMemberName("software")] Software,
-    [JsonStringEnumMemberName("outro")] Outro,
-}
 
 /// <summary>Quem paga o item.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ShareMode>))]
@@ -44,7 +34,8 @@ public sealed class Item
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
     public string Provider { get; set; } = "";
-    public Category Category { get; set; } = Category.Assinatura;
+    /// <summary>Id da categoria (ver RenovaData.Categories), ex.: "dominio".</summary>
+    public string Category { get; set; } = "assinatura";
     public decimal Amount { get; set; }
     public string Currency { get; set; } = Catalog.BaseCurrency;
     public Cycle Cycle { get; set; } = Cycle.Monthly;
@@ -112,6 +103,10 @@ public sealed class RenovaData
     public int Version { get; set; } = SchemaVersion;
     public DateTimeOffset? UpdatedAt { get; set; }
     public Settings Settings { get; set; } = new();
+
+    /// <summary>Categorias do usuário. Começa com as padrão; dá para criar e excluir (se não estiver em uso).</summary>
+    public List<CategoryDef> Categories { get; set; } = Catalog.DefaultCategories();
+
     public List<Item> Items { get; set; } = [];
     public List<Payment> Payments { get; set; } = [];
 
@@ -120,7 +115,15 @@ public sealed class RenovaData
 
 public sealed record CycleInfo(Cycle Cycle, string Key, string Label, string Suffix, int Months);
 
-public sealed record CategoryInfo(Category Category, string Key, string Label, string Color);
+/// <summary>Categoria guardada nos dados do usuário.</summary>
+public sealed class CategoryDef
+{
+    public string Id { get; set; } = "";
+    public string Label { get; set; } = "";
+    public string Color { get; set; } = "#6E747E";
+}
+
+public sealed record CategoryInfo(string Key, string Label, string Color);
 
 /// <summary>Item com os valores calculados para a data de hoje.</summary>
 public sealed record DerivedItem(

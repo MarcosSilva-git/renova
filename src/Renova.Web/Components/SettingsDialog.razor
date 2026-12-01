@@ -21,6 +21,15 @@
     <hr />
     <div class="danger-zone">
         <div class="stack">
+            <strong>Categorias</strong>
+            <span class="muted small">Crie categorias suas ou exclua as que não usa.</span>
+        </div>
+        <button type="button" class="btn btn-ghost" @onclick="OnManageCategories">Gerenciar</button>
+    </div>
+
+    <hr />
+    <div class="danger-zone">
+        <div class="stack">
             <strong>Backup</strong>
             <span class="muted small">Uma cópia .json de todos os dados, para guardar ou restaurar.</span>
         </div>
@@ -63,6 +72,7 @@
     [Parameter] public string? Email { get; set; }
     [Parameter] public DateOnly? RatesUpdatedAt { get; set; }
     [Parameter] public EventCallback OnBackup { get; set; }
+    [Parameter] public EventCallback OnManageCategories { get; set; }
     [Parameter] public EventCallback<InputFileChangeEventArgs> OnRestore { get; set; }
     [Parameter] public EventCallback OnSignOut { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
