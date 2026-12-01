@@ -74,19 +74,27 @@
                             <ValidationMessage For="() => _form.SplitCount" />
                         </label>
                         <label class="field">
-                            Com quem <span class="optional">(opcional)</span>
-                            <InputText @bind-Value="_form.SharedWith" maxlength="80" placeholder="ex.: família" />
+                            <span>Com quem <span class="optional">(opcional)</span></span>
+                            <InputText @bind-Value="_form.SharedWith" maxlength="80" placeholder="ex.: família"
+                                       list="people-options" autocomplete="off" />
                         </label>
                     </div>
                 }
                 else if (_form.Share == ShareMode.Others)
                 {
                     <label class="field">
-                        Quem paga <span class="optional">(opcional)</span>
-                        <InputText @bind-Value="_form.SharedWith" maxlength="80" placeholder="ex.: Heloísa" />
+                        <span>Quem paga <span class="optional">(opcional)</span></span>
+                        <InputText @bind-Value="_form.SharedWith" maxlength="80" placeholder="ex.: Heloísa"
+                                   list="people-options" autocomplete="off" />
                     </label>
                 }
                 <span class="share-hint">@ShareHint</span>
+                <datalist id="people-options">
+                    @foreach (var person in People)
+                    {
+                        <option value="@person"></option>
+                    }
+                </datalist>
             </fieldset>
             <label class="field span-2">
                 Link de pagamento
@@ -123,6 +131,9 @@
 
     /// <summary>Fornecedores já usados (para sugerir no campo), com o último link de pagamento e categoria.</summary>
     [Parameter] public IReadOnlyList<ProviderHint> Providers { get; set; } = [];
+
+    /// <summary>Pessoas já usadas em "Com quem" / "Quem paga" (para sugerir no campo).</summary>
+    [Parameter] public IReadOnlyList<string> People { get; set; } = [];
     [Parameter] public EventCallback<Item> OnSave { get; set; }
     [Parameter] public EventCallback OnDelete { get; set; }
     [Parameter] public EventCallback OnToggleArchive { get; set; }

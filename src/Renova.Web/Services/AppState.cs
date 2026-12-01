@@ -126,6 +126,16 @@ public sealed class AppState(RenovaJs js, RatesService rates)
             })
             .ToList();
 
+    /// <summary>Pessoas distintas já usadas em "Com quem" / "Quem paga", da mais usada à menos usada.</summary>
+    public IReadOnlyList<string> PeopleHints() =>
+        Data.Items
+            .Where(i => i.Share != ShareMode.Mine && !string.IsNullOrWhiteSpace(i.SharedWith))
+            .GroupBy(i => i.SharedWith.Trim(), StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(g => g.Count())
+            .ThenBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase)
+            .Select(g => g.OrderByDescending(i => i.UpdatedAt).First().SharedWith.Trim())
+            .ToList();
+
     public void SetQuery(string query) { Query = query; Notify(); }
     public void SetFilter(string filter) { Filter = filter; Notify(); }
 
