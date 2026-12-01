@@ -291,3 +291,29 @@ public class HistoryDialogTests : ComponentTest
         Assert.Contains("sua parte R$ 15,00", cut.Markup);
     }
 }
+
+public class AccessibilityTests : ComponentTest
+{
+    [Fact]
+    public void Dialogo_tem_nome_e_nao_cria_landmarks_extras()
+    {
+        var cut = RenderComponent<ItemDialog>(ps => ps.Add(p => p.Today, Today).Add(p => p.Categories, new RenovaData().Categories));
+
+        var dialog = cut.Find("[role=dialog]");
+        Assert.Equal("true", dialog.GetAttribute("aria-modal"));
+        Assert.Equal("Novo item", cut.Find("#" + dialog.GetAttribute("aria-labelledby")).TextContent.Trim());
+        Assert.Empty(cut.FindAll("header, footer"));
+        Assert.Contains(JSInterop.Invocations, i => i.Identifier == "renovaFocus.trap");
+    }
+
+    [Fact]
+    public void Botoes_de_alternancia_usam_aria_pressed()
+    {
+        var cut = RenderComponent<ItemDialog>(ps => ps.Add(p => p.Today, Today).Add(p => p.Categories, new RenovaData().Categories));
+
+        var buttons = cut.FindAll(".segmented button");
+        Assert.Equal(new[] { "true", "false", "false" }, buttons.Select(b => b.GetAttribute("aria-pressed")));
+        buttons[2].Click();
+        Assert.Equal("true", cut.FindAll(".segmented button")[2].GetAttribute("aria-pressed"));
+    }
+}

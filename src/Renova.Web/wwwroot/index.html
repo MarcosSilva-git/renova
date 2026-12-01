@@ -28,7 +28,7 @@
     <div id="blazor-error-ui">
         Ocorreu um erro inesperado.
         <a href="." class="reload">Recarregar</a>
-        <span class="dismiss">✕</span>
+        <button type="button" class="dismiss" aria-label="Fechar aviso">✕</button>
     </div>
 
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
@@ -36,6 +36,39 @@
         <span>Nova versão do Renova disponível.</span>
         <button type="button" id="update-button">Atualizar</button>
     </div>
+    <script>
+        // Acessibilidade: mantém o Tab dentro do diálogo aberto e devolve o foco ao botão que o abriu.
+        window.renovaFocus = (function () {
+            var stack = [];
+            var selector = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+            function trap(panel) {
+                if (!panel) return;
+                var previous = document.activeElement;
+                var onKey = function (e) {
+                    if (e.key !== 'Tab') return;
+                    var items = Array.prototype.filter.call(panel.querySelectorAll(selector), function (el) {
+                        return el.offsetParent !== null;
+                    });
+                    if (items.length === 0) { e.preventDefault(); return; }
+                    var first = items[0], last = items[items.length - 1];
+                    if (e.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
+                        e.preventDefault(); last.focus();
+                    } else if (!e.shiftKey && document.activeElement === last) {
+                        e.preventDefault(); first.focus();
+                    }
+                };
+                panel.addEventListener('keydown', onKey);
+                stack.push({ panel: panel, previous: previous, onKey: onKey });
+            }
+            function release() {
+                var t = stack.pop();
+                if (!t) return;
+                t.panel.removeEventListener('keydown', t.onKey);
+                if (t.previous && document.contains(t.previous) && t.previous.focus) t.previous.focus();
+            }
+            return { trap: trap, release: release };
+        })();
+    </script>
     <script>
         // PWA: registra o service worker e avisa quando há uma versão nova esperando.
         (function () {

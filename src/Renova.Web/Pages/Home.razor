@@ -59,6 +59,7 @@ else
     </header>
 
     <main class="container">
+        <h1 class="visually-hidden">Renova — painel de vencimentos</h1>
         @if (view.Items.Count == 0 && view.Archived.Count == 0)
         {
             <EmptyState OnNew="NewItem" OnSample="LoadSampleAsync" />

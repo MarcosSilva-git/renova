@@ -25,18 +25,18 @@
             Nova categoria
             <input @bind="_label" @bind:event="oninput" maxlength="30" placeholder="ex.: Streaming" autocomplete="off" />
         </label>
-        <div class="swatches" role="radiogroup" aria-label="Cor da categoria">
+        <div class="swatches" role="group" aria-label="Cor da categoria">
             @foreach (var color in Catalog.CategoryColors)
             {
-                <button type="button" class="swatch" role="radio" aria-checked="@(_color == color ? "true" : "false")"
+                <button type="button" class="swatch" aria-pressed="@(_color == color ? "true" : "false")"
                         aria-label="@($"Cor {color}")" style="background:@color" @onclick="() => _color = color"></button>
             }
         </div>
-        <footer class="dialog-foot">
+        <div class="dialog-foot">
             <span class="muted small">Categorias em uso não podem ser excluídas.</span>
             <div class="spacer"></div>
             <button type="submit" class="btn btn-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_label))">Adicionar</button>
-        </footer>
+        </div>
     </form>
 </Modal>
 

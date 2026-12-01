@@ -36,6 +36,10 @@
                         <b>@(single ? first.Item.Name : $"{g.Items.Count} vencimentos")</b>
                         <span class="mono">@RangeLabel(g)</span>
                     </span>
+                    @if (!single)
+                    {
+                        <span class="visually-hidden">: @title.Replace("\n", "; ")</span>
+                    }
                 </div>
             }
             <div class="rail-ticks mono"><span class="today">hoje</span><span>15d</span><span>30d</span><span>45d</span><span>60d</span></div>

@@ -54,11 +54,11 @@
         </div>
     }
 
-    <footer class="dialog-foot">
+    <div class="dialog-foot">
         <div class="spacer"></div>
         <button type="button" class="btn btn-ghost" @onclick="OnClose">Cancelar</button>
         <button type="button" class="btn btn-primary" disabled="@(!Valid)" @onclick="SaveAsync">Salvar</button>
-    </footer>
+    </div>
 </Modal>
 
 @code {

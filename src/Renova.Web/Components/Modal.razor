@@ -1,13 +1,16 @@
-@* Diálogo modal acessível: fecha com Esc, clique fora ou no X. *@
+@* Diálogo modal acessível: fecha com Esc, clique fora ou no X; o Tab fica dentro do diálogo
+   e, ao fechar, o foco volta para o botão que o abriu (window.renovaFocus, em index.html). *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
 <div class="modal-backdrop" @onclick="CloseAsync">
     <div @ref="_panel" class="dialog @Class" role="dialog" aria-modal="true" aria-labelledby="@_titleId" tabindex="-1"
          @onclick:stopPropagation="true" @onkeydown="OnKeyDown">
-        <header class="dialog-head">
+        <div class="dialog-head">
             <h2 id="@_titleId">@Title</h2>
             <button type="button" class="btn btn-ghost btn-icon" aria-label="Fechar" @onclick="CloseAsync">
                 <Icon Name="x" Size="16" />
             </button>
-        </header>
+        </div>
         @ChildContent
     </div>
 </div>
@@ -23,7 +26,15 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender) await _panel.FocusAsync();
+        if (!firstRender) return;
+        await _panel.FocusAsync();
+        await JS.InvokeVoidAsync("renovaFocus.trap", _panel);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await JS.InvokeVoidAsync("renovaFocus.release"); }
+        catch (JSDisconnectedException) { }
     }
 
     private Task CloseAsync() => OnClose.InvokeAsync();

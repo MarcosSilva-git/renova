@@ -74,10 +74,10 @@
             </label>
             <fieldset class="field span-2 share">
                 <legend>Quem paga</legend>
-                <div class="segmented" role="radiogroup" aria-label="Quem paga">
+                <div class="segmented" role="group" aria-label="Quem paga">
                     @foreach (var (mode, label) in ShareOptions)
                     {
-                        <button type="button" role="radio" aria-checked="@(_form.Share == mode ? "true" : "false")"
+                        <button type="button" aria-pressed="@(_form.Share == mode ? "true" : "false")"
                                 @onclick="() => _form.Share = mode">@label</button>
                     }
                 </div>
@@ -125,7 +125,7 @@
                 <InputCheckbox @bind-Value="_form.AutoRenew" /> Renovação automática (cobrado sozinho no cartão)
             </label>
         </div>
-        <footer class="dialog-foot">
+        <div class="dialog-foot">
             @if (IsEdit)
             {
                 <button type="button" class="btn btn-danger" @onclick="OnDelete">Excluir</button>
@@ -134,7 +134,7 @@
             <div class="spacer"></div>
             <button type="button" class="btn btn-ghost" @onclick="OnClose">Cancelar</button>
             <button type="submit" class="btn btn-primary">Salvar</button>
-        </footer>
+        </div>
     </EditForm>
 </Modal>
 

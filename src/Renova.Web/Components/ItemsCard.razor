@@ -11,10 +11,10 @@
 <section class="card list">
     <div class="card-head pad">
         <h2>Itens</h2>
-        <div class="tabs" role="tablist">
+        <div class="tabs" role="group" aria-label="Filtrar por categoria">
             @foreach (var tab in tabs)
             {
-                <button type="button" role="tab" aria-selected="@(Filter == tab.Key ? "true" : "false")" @onclick="() => OnFilter.InvokeAsync(tab.Key)">
+                <button type="button" aria-pressed="@(Filter == tab.Key ? "true" : "false")" @onclick="() => OnFilter.InvokeAsync(tab.Key)">
                     @tab.Label <span class="mono">@tab.Count</span>
                 </button>
             }
