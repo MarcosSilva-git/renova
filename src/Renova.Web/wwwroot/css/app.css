@@ -445,3 +445,26 @@ fieldset.share legend { padding: 0 6px; font-size: 12px; color: var(--muted); fo
 .kpi strong { white-space: nowrap; }
 .kpi .kpi-sub { font-size: 12px; color: var(--muted); }
 .kpi .kpi-sub b { color: var(--text-2); font-weight: 600; }
+
+/* ---------- linha do tempo no celular: agenda vertical ---------- */
+.agenda { display: none; }
+@media (max-width: 700px) {
+  .timeline-h { display: none; }
+  .agenda { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+  .timeline .card-head { align-items: flex-start; }
+  .timeline .legend { gap: 10px; }
+}
+.agenda-title { margin: 8px 0 4px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); font-weight: 500; }
+.agenda-title:first-child { margin-top: 0; }
+.agenda-list { list-style: none; margin: 0 0 0 5px; padding: 0; border-left: 2px dashed var(--line-2); }
+.agenda-list li {
+  position: relative; display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 8px 0 8px 18px; min-height: 40px;
+}
+.agenda-list .dot {
+  position: absolute; left: -7px; top: 50%; width: 12px; height: 12px; margin-top: -6px;
+  box-shadow: 0 0 0 4px var(--surface), 0 0 0 5px var(--u-soft);
+}
+.agenda-date { font-size: 12px; color: var(--u); font-weight: 700; }
+.agenda-name { font-size: 14px; font-weight: 500; }
+.agenda-value { font-size: 12px; color: var(--muted); white-space: nowrap; }

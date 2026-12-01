@@ -12,7 +12,7 @@
             <span><i class="dot u-ok"></i>depois</span>
         </div>
     </div>
-    <div class="rail-scroll">
+    <div class="rail-scroll timeline-h">
         <div class="rail">
             <div class="rail-line"></div>
             @for (var k = 0; k < groups.Count; k++)
@@ -40,6 +40,24 @@
             }
             <div class="rail-ticks mono"><span class="today">hoje</span><span>15d</span><span>30d</span><span>45d</span><span>60d</span></div>
         </div>
+    </div>
+    @* celular: agenda vertical agrupada por período *@
+    <div class="agenda">
+        @foreach (var section in BuildAgenda())
+        {
+            <h3 class="agenda-title mono">@section.Title</h3>
+            <ul class="agenda-list">
+                @foreach (var i in section.Items)
+                {
+                    <li class="@i.UrgencyClass" @key="i.Item.Id">
+                        <i class="dot"></i>
+                        <span class="agenda-date mono">@AgendaDate(i)</span>
+                        <span class="agenda-name ellipsis">@i.Item.Name</span>
+                        <span class="agenda-value mono">@AgendaValue(i)</span>
+                    </li>
+                }
+            </ul>
+        }
     </div>
     @if (groups.Count == 0)
     {
@@ -78,6 +96,46 @@
     /// <summary>Largura do grupo na linha: do primeiro ao último vencimento.</summary>
     private static double SpanPercent(Group g) =>
         (Math.Max(0, g.Items[^1].Days) - Math.Max(0, g.Items[0].Days)) / (double)Window * 100;
+
+    private static readonly string[] WeekDays = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+    private static readonly string[] MonthNames =
+        ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+
+    private sealed record AgendaSection(string Title, List<DerivedItem> Items);
+
+    /// <summary>Atrasados, esta semana (até domingo), próxima semana, resto do mês e meses seguintes.</summary>
+    private List<AgendaSection> BuildAgenda()
+    {
+        var thisWeekEnd = Today.AddDays((7 - (int)Today.DayOfWeek) % 7);
+        var nextWeekEnd = thisWeekEnd.AddDays(7);
+        var sections = new List<AgendaSection>();
+        foreach (var i in Items.Where(i => i.Days <= Window).OrderBy(i => i.Days))
+        {
+            var d = i.Item.NextDue;
+            var title =
+                i.Days < 0 ? "Atrasados"
+                : d <= thisWeekEnd ? "Esta semana"
+                : d <= nextWeekEnd ? "Próxima semana"
+                : d.Year == Today.Year && d.Month == Today.Month ? $"Ainda em {MonthNames[d.Month - 1].ToLowerInvariant()}"
+                : d.Year == Today.Year ? MonthNames[d.Month - 1]
+                : $"{MonthNames[d.Month - 1]} {d.Year}";
+            var section = sections.LastOrDefault();
+            if (section is null || section.Title != title) sections.Add(section = new AgendaSection(title, []));
+            section.Items.Add(i);
+        }
+        return sections;
+    }
+
+    private string AgendaDate(DerivedItem i) =>
+        i.Days < 0 ? $"há {-i.Days}d"
+        : i.Days == 0 ? "hoje"
+        : $"{WeekDays[(int)i.Item.NextDue.DayOfWeek]} {i.Item.NextDue.Day:00}";
+
+    private static string AgendaValue(DerivedItem i) => i.Item.Share switch
+    {
+        ShareMode.Others => string.IsNullOrWhiteSpace(i.Item.SharedWith) ? "de outra pessoa" : i.Item.SharedWith,
+        _ => Format.Money(i.Item.Amount * i.Item.MyShare, i.Item.Currency),
+    };
 
     private string DateLabel(DerivedItem i) => i.Days < 0 ? "vencido" : Format.ShortDate(i.Item.NextDue, Today);
 
