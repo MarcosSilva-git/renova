@@ -38,7 +38,17 @@
                     <div class="bar"><div style="width:@(d.Progress)%"></div></div>
                     <span class="mono small muted">@d.CycleInfo.Label · @(d.Progress)%</span>
                 </div>
-                <span class="mono cell-price">@Format.Money(it.Amount, it.Currency)<span class="muted">@d.CycleInfo.Suffix</span></span>
+                <span class="mono cell-price">
+                    @Format.Money(it.Amount, it.Currency)<span class="muted">@d.CycleInfo.Suffix</span>
+                    @if (it.Share == ShareMode.Split)
+                    {
+                        <span class="my-part">sua parte @Format.Money(it.Amount * it.MyShare, it.Currency) · ÷@it.SplitCount</span>
+                    }
+                    else if (it.Share == ShareMode.Others)
+                    {
+                        <span class="my-part">pago por @(string.IsNullOrWhiteSpace(it.SharedWith) ? "outra pessoa" : it.SharedWith)</span>
+                    }
+                </span>
                 <span class="cell-auto @(it.AutoRenew ? "" : "manual")"><i class="dot"></i>@(it.AutoRenew ? "Automática" : "Manual")</span>
                 <div class="cell-due">
                     <span class="badge mono">@Format.DaysLabel(d.Days)</span>

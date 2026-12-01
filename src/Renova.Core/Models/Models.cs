@@ -23,6 +23,20 @@ public enum Category
     [JsonStringEnumMemberName("outro")] Outro,
 }
 
+/// <summary>Quem paga o item.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ShareMode>))]
+public enum ShareMode
+{
+    /// <summary>Só eu: o valor inteiro é meu custo.</summary>
+    [JsonStringEnumMemberName("mine")] Mine,
+
+    /// <summary>Dividido igualmente entre SplitCount pessoas (contando eu).</summary>
+    [JsonStringEnumMemberName("split")] Split,
+
+    /// <summary>Outra pessoa paga (ou me reembolsa): eu só controlo, não é meu custo.</summary>
+    [JsonStringEnumMemberName("others")] Others,
+}
+
 public enum Urgency { Overdue, Critical, Soon, Ok }
 
 public sealed class Item
@@ -42,6 +56,23 @@ public sealed class Item
     /// <summary>Arquivado: some do painel e dos totais, mas mantém o histórico.</summary>
     public bool Archived { get; set; }
 
+    public ShareMode Share { get; set; } = ShareMode.Mine;
+
+    /// <summary>Total de pessoas na divisão, contando eu (só para Split; mínimo 2).</summary>
+    public int SplitCount { get; set; } = 2;
+
+    /// <summary>Com quem divido ou quem paga (texto livre, ex.: "Heloísa").</summary>
+    public string SharedWith { get; set; } = "";
+
+    /// <summary>Fração do valor que é meu custo: 1, 1/N ou 0.</summary>
+    [JsonIgnore]
+    public decimal MyShare => Share switch
+    {
+        ShareMode.Split => 1m / Math.Max(2, SplitCount),
+        ShareMode.Others => 0m,
+        _ => 1m,
+    };
+
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
@@ -57,6 +88,9 @@ public sealed class Payment
     public DateOnly DueDate { get; set; }
     public decimal Amount { get; set; }
     public string Currency { get; set; } = Catalog.BaseCurrency;
+
+    /// <summary>Fração do pagamento que foi meu custo (1 = tudo meu; registrada na hora do pagamento).</summary>
+    public decimal MyShare { get; set; } = 1m;
 }
 
 public sealed class Settings
@@ -98,12 +132,18 @@ public sealed record DerivedItem(
     decimal? MonthlyBase,
     int Progress)
 {
+    /// <summary>Minha parte do custo mensal (em reais).</summary>
+    public decimal? MyMonthly => MonthlyBase * Item.MyShare;
+
     public string UrgencyClass => "u-" + Urgency.ToString().ToLowerInvariant();
 }
 
 public sealed record MonthlySpend(DateOnly Month, decimal Total);
 
-public sealed record Summary(int Count, decimal Monthly, bool MissingRate, int Within30, int Critical)
+/// <param name="Monthly">Meu custo mensal (só a minha parte).</param>
+/// <param name="FullMonthly">Valor mensal de todos os itens, incluindo a parte dos outros.</param>
+public sealed record Summary(int Count, decimal Monthly, decimal FullMonthly, bool MissingRate, int Within30, int Critical)
 {
     public decimal Yearly => Monthly * 12;
+    public decimal OthersMonthly => FullMonthly - Monthly;
 }

@@ -61,7 +61,7 @@ public static class Rules
             .OrderBy(d => d.Item.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-    /// <summary>Total pago por mês (em reais, com as cotações atuais) nos últimos <paramref name="months"/> meses.</summary>
+    /// <summary>Meu gasto por mês (só a minha parte, em reais, com as cotações atuais) nos últimos <paramref name="months"/> meses.</summary>
     public static List<MonthlySpend> SpendByMonth(RenovaData data, DateOnly today, int months = 12)
     {
         var first = new DateOnly(today.Year, today.Month, 1).AddMonths(-(months - 1));
@@ -72,7 +72,7 @@ public static class Rules
             var end = start.AddMonths(1);
             var total = data.Payments
                 .Where(p => p.Date >= start && p.Date < end)
-                .Sum(p => p.Amount * (RateFor(p.Currency, data.Settings) ?? 0));
+                .Sum(p => p.Amount * p.MyShare * (RateFor(p.Currency, data.Settings) ?? 0));
             result.Add(new MonthlySpend(start, total));
         }
         return result;
@@ -80,6 +80,7 @@ public static class Rules
 
     public static Summary Summarize(IReadOnlyCollection<DerivedItem> items) => new(
         items.Count,
+        items.Sum(i => i.MyMonthly ?? 0),
         items.Sum(i => i.MonthlyBase ?? 0),
         items.Any(i => i.MonthlyBase is null),
         items.Count(i => i.Days <= 30),

@@ -13,6 +13,8 @@ Controle pessoal de assinaturas e vencimentos (domínios, VPS, softwares, servi�
 - Filtro por categoria e busca (⌘K / Ctrl+K)
 - Tela de login com Google e sincronização entre aparelhos (Firebase)
 - Controle de acesso: outras contas pedem acesso e o administrador aprova, recusa ou bloqueia na tela **Acessos**
+- Quem paga: **só eu**, **dividido** entre N pessoas (só a sua parte entra no custo) ou **outra pessoa** (você só controla o vencimento)
+- Campo Fornecedor sugere os fornecedores já usados (e preenche o link de pagamento)
 - Arquivar itens (some do painel e dos totais, mantém o histórico) e reativar depois
 - Histórico de pagamentos com exclusão (o último pagamento de um item volta o vencimento)
 - Gráfico de gastos pagos por mês (últimos 12 meses)

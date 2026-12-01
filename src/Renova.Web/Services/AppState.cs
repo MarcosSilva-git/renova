@@ -20,6 +20,9 @@ public sealed record DashboardView(
     Summary Summary,
     List<MonthlySpend> Spend);
 
+/// <summary>Fornecedor já usado: nome como foi digitado, último link de pagamento e categoria.</summary>
+public sealed record ProviderHint(string Name, string PaymentUrl, Category Category);
+
 public sealed record PaidResult(string Name, DateOnly NextDue, Func<Task> Undo);
 
 /// <summary>
@@ -108,6 +111,21 @@ public sealed class AppState(RenovaJs js, RatesService rates)
         return new DashboardView(items, archived, visible, Rules.Summarize(items), Rules.SpendByMonth(Data, today));
     }
 
+    /// <summary>Fornecedores distintos já cadastrados (inclui arquivados), do mais usado ao menos usado.</summary>
+    public IReadOnlyList<ProviderHint> ProviderHints() =>
+        Data.Items
+            .Where(i => !string.IsNullOrWhiteSpace(i.Provider))
+            .GroupBy(i => i.Provider.Trim(), StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(g => g.Count())
+            .ThenBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase)
+            .Select(g =>
+            {
+                var latest = g.OrderByDescending(i => i.UpdatedAt).First();
+                var url = g.OrderByDescending(i => i.UpdatedAt).Select(i => i.PaymentUrl).FirstOrDefault(u => !string.IsNullOrWhiteSpace(u)) ?? "";
+                return new ProviderHint(latest.Provider.Trim(), url, latest.Category);
+            })
+            .ToList();
+
     public void SetQuery(string query) { Query = query; Notify(); }
     public void SetFilter(string filter) { Filter = filter; Notify(); }
 
@@ -174,6 +192,7 @@ public sealed class AppState(RenovaJs js, RatesService rates)
             DueDate = previousDue,
             Amount = item.Amount,
             Currency = item.Currency,
+            MyShare = item.MyShare,
         };
 
         await CommitAsync(d =>

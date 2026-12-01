@@ -1,7 +1,7 @@
 <div class="kpis">
     <div class="card kpi">
         <div><span class="muted">Custo mensal</span><strong class="mono">@Format.Money(Summary.Monthly, Catalog.BaseCurrency, 0)</strong></div>
-        <span class="tag mono">@(Summary.MissingRate ? "cotação faltando" : "≈ em BRL")</span>
+        <span class="tag mono" title="Só a sua parte: itens divididos contam a sua fração e os pagos por outra pessoa não entram.">@MonthlyTag</span>
     </div>
     <div class="card kpi">
         <div><span class="muted">Custo anual</span><strong class="mono">@Format.Money(Summary.Yearly, Catalog.BaseCurrency, 0)</strong></div>
@@ -22,4 +22,9 @@
 
 @code {
     [Parameter, EditorRequired] public Summary Summary { get; set; } = default!;
+
+    private string MonthlyTag =>
+        Summary.MissingRate ? "cotação faltando"
+        : Summary.OthersMonthly > 0 ? $"de {Format.Money(Summary.FullMonthly, Catalog.BaseCurrency, 0)} no total"
+        : "≈ em BRL";
 }

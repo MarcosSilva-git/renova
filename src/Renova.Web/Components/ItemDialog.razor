@@ -11,7 +11,14 @@
             </label>
             <label class="field">
                 Fornecedor
-                <InputText @bind-Value="_form.Provider" maxlength="60" placeholder="ex.: Registro.br" />
+                <InputText @bind-Value="_form.Provider" @bind-Value:after="OnProviderChanged" maxlength="60" placeholder="ex.: Registro.br"
+                           list="provider-options" autocomplete="off" />
+                <datalist id="provider-options">
+                    @foreach (var p in Providers)
+                    {
+                        <option value="@p.Name"></option>
+                    }
+                </datalist>
             </label>
             <label class="field">
                 Categoria
@@ -24,7 +31,7 @@
             </label>
             <label class="field">
                 Valor
-                <InputNumber @bind-Value="_form.Amount" step="0.01" min="0" inputmode="decimal" />
+                <InputNumber @bind-Value="_form.Amount" class="no-spin" step="0.01" min="0" inputmode="decimal" placeholder="0,00" />
                 <ValidationMessage For="() => _form.Amount" />
             </label>
             <label class="field">
@@ -49,6 +56,38 @@
                 Próximo vencimento
                 <InputDate @bind-Value="_form.NextDue" />
             </label>
+            <fieldset class="field span-2 share">
+                <legend>Quem paga</legend>
+                <div class="segmented" role="radiogroup" aria-label="Quem paga">
+                    @foreach (var (mode, label) in ShareOptions)
+                    {
+                        <button type="button" role="radio" aria-checked="@(_form.Share == mode ? "true" : "false")"
+                                @onclick="() => _form.Share = mode">@label</button>
+                    }
+                </div>
+                @if (_form.Share == ShareMode.Split)
+                {
+                    <div class="share-row">
+                        <label class="field">
+                            Pessoas na divisão (com você)
+                            <InputNumber @bind-Value="_form.SplitCount" class="no-spin" min="2" max="99" inputmode="numeric" />
+                            <ValidationMessage For="() => _form.SplitCount" />
+                        </label>
+                        <label class="field">
+                            Com quem <span class="optional">(opcional)</span>
+                            <InputText @bind-Value="_form.SharedWith" maxlength="80" placeholder="ex.: família" />
+                        </label>
+                    </div>
+                }
+                else if (_form.Share == ShareMode.Others)
+                {
+                    <label class="field">
+                        Quem paga <span class="optional">(opcional)</span>
+                        <InputText @bind-Value="_form.SharedWith" maxlength="80" placeholder="ex.: Heloísa" />
+                    </label>
+                }
+                <span class="share-hint">@ShareHint</span>
+            </fieldset>
             <label class="field span-2">
                 Link de pagamento
                 <InputText @bind-Value="_form.PaymentUrl" type="url" placeholder="https://" />
@@ -81,12 +120,49 @@
     /// <summary>Item a editar (cópia). Null = novo item.</summary>
     [Parameter] public Item? Item { get; set; }
     [Parameter] public DateOnly Today { get; set; }
+
+    /// <summary>Fornecedores já usados (para sugerir no campo), com o último link de pagamento e categoria.</summary>
+    [Parameter] public IReadOnlyList<ProviderHint> Providers { get; set; } = [];
     [Parameter] public EventCallback<Item> OnSave { get; set; }
     [Parameter] public EventCallback OnDelete { get; set; }
     [Parameter] public EventCallback OnToggleArchive { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
     private bool IsEdit => Item is not null;
+
+    /// <summary>Ao escolher um fornecedor conhecido, preenche link e categoria se ainda estiverem vazios/padrão.</summary>
+    private void OnProviderChanged()
+    {
+        var hint = Providers.FirstOrDefault(p => string.Equals(p.Name, _form.Provider.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (hint is null) return;
+        _form.Provider = hint.Name;
+        if (string.IsNullOrWhiteSpace(_form.PaymentUrl)) _form.PaymentUrl = hint.PaymentUrl;
+        if (!IsEdit) _form.Category = hint.Category;
+    }
+
+    private static readonly (ShareMode Mode, string Label)[] ShareOptions =
+    [
+        (ShareMode.Mine, "Só eu"),
+        (ShareMode.Split, "Dividido"),
+        (ShareMode.Others, "Outra pessoa"),
+    ];
+
+    private string ShareHint
+    {
+        get
+        {
+            var amount = _form.Amount ?? 0;
+            var suffix = Catalog.Of(_form.Cycle).Suffix;
+            return _form.Share switch
+            {
+                ShareMode.Split when _form.SplitCount is >= 2 and <= 99 =>
+                    $"Sua parte: {Format.Money(amount / _form.SplitCount.Value, _form.Currency)}{suffix} — só ela entra no seu custo.",
+                ShareMode.Split => "Informe quantas pessoas dividem, contando você.",
+                ShareMode.Others => "Você controla o vencimento, mas o valor não entra no seu custo.",
+                _ => "O valor inteiro entra no seu custo.",
+            };
+        }
+    }
 
     protected override void OnInitialized()
     {
@@ -98,6 +174,9 @@
                 Provider = Item.Provider,
                 Category = Item.Category,
                 Amount = Item.Amount,
+                Share = Item.Share,
+                SplitCount = Item.SplitCount,
+                SharedWith = Item.SharedWith,
                 Currency = Item.Currency,
                 Cycle = Item.Cycle,
                 NextDue = Item.NextDue,
@@ -113,7 +192,10 @@
         item.Name = _form.Name.Trim();
         item.Provider = _form.Provider.Trim();
         item.Category = _form.Category;
-        item.Amount = _form.Amount;
+        item.Amount = _form.Amount ?? 0;
+        item.Share = _form.Share;
+        item.SplitCount = _form.Share == ShareMode.Split ? _form.SplitCount ?? 2 : 2;
+        item.SharedWith = _form.Share == ShareMode.Mine ? "" : _form.SharedWith.Trim();
         item.Currency = _form.Currency;
         item.Cycle = _form.Cycle;
         item.NextDue = _form.NextDue;
@@ -130,8 +212,16 @@
         public string Provider { get; set; } = "";
         public Category Category { get; set; } = Category.Assinatura;
 
+        [Required(ErrorMessage = "Informe o valor.")]
         [Range(typeof(decimal), "0", "10000000", ErrorMessage = "Valor inválido.")]
-        public decimal Amount { get; set; }
+        public decimal? Amount { get; set; }
+
+        public ShareMode Share { get; set; } = ShareMode.Mine;
+
+        [Range(2, 99, ErrorMessage = "Use de 2 a 99 pessoas.")]
+        public int? SplitCount { get; set; } = 2;
+
+        public string SharedWith { get; set; } = "";
 
         public string Currency { get; set; } = Catalog.BaseCurrency;
         public Cycle Cycle { get; set; } = Cycle.Monthly;
@@ -144,6 +234,8 @@
         {
             if (!string.IsNullOrWhiteSpace(PaymentUrl) && Urls.Safe(PaymentUrl) == "")
                 yield return new ValidationResult("Use um link começando com https://", [nameof(PaymentUrl)]);
+            if (Share == ShareMode.Split && SplitCount is null)
+                yield return new ValidationResult("Informe quantas pessoas dividem.", [nameof(SplitCount)]);
         }
     }
 }

@@ -2,7 +2,7 @@
     var year = Today.Year;
     var yearTotal = Data.Payments
         .Where(p => p.Date.Year == year)
-        .Sum(p => p.Amount * (Rules.RateFor(p.Currency, Data.Settings) ?? 0));
+        .Sum(p => p.Amount * p.MyShare * (Rules.RateFor(p.Currency, Data.Settings) ?? 0));
 }
 <Modal Title="Histórico de pagamentos" OnClose="OnClose">
     @if (Data.Payments.Count == 0)
@@ -12,7 +12,7 @@
     else
     {
         <p class="muted">
-            Pago em @year: <strong class="mono">@Format.Money(yearTotal)</strong>
+            Seu custo em @year: <strong class="mono">@Format.Money(yearTotal)</strong>
             <span class="small">(≈ convertido com as cotações atuais)</span>
         </p>
         <ul class="history">
@@ -24,7 +24,13 @@
                         <span class="muted small mono">pago @Format.ShortDate(p.Date, Today) · venc. @Format.ShortDate(p.DueDate, Today)</span>
                     </div>
                     <div class="history-end">
-                        <span class="mono">@Format.Money(p.Amount, p.Currency)</span>
+                        <span class="mono history-amount">
+                            @Format.Money(p.Amount, p.Currency)
+                            @if (p.MyShare < 1)
+                            {
+                                <span class="my-part">@(p.MyShare == 0 ? "não é seu custo" : $"sua parte {Format.Money(p.Amount * p.MyShare, p.Currency)}")</span>
+                            }
+                        </span>
                         <button type="button" class="btn btn-ghost btn-icon btn-icon-sm" title="Excluir pagamento"
                                 aria-label="@($"Excluir pagamento de {p.ItemName} em {Format.ShortDate(p.Date, Today)}")"
                                 @onclick="() => OnDelete.InvokeAsync(p)">

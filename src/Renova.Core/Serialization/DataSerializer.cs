@@ -37,6 +37,9 @@ public sealed class RawItem
     public string? PaymentUrl { get; set; }
     public string? Notes { get; set; }
     public bool? Archived { get; set; }
+    public string? Share { get; set; }
+    public int? SplitCount { get; set; }
+    public string? SharedWith { get; set; }
     public DateTimeOffset? CreatedAt { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
 }
@@ -50,6 +53,7 @@ public sealed class RawPayment
     public string? DueDate { get; set; }
     public decimal? Amount { get; set; }
     public string? Currency { get; set; }
+    public decimal? MyShare { get; set; }
 }
 
 // Source generation: funciona com o trimming do Blazor WebAssembly sem reflexão.
@@ -126,6 +130,9 @@ public static class DataSerializer
                 PaymentUrl = Urls.Safe(it.PaymentUrl),
                 Notes = it.Notes ?? "",
                 Archived = it.Archived ?? false,
+                Share = it.Share switch { "split" => ShareMode.Split, "others" => ShareMode.Others, _ => ShareMode.Mine },
+                SplitCount = Math.Clamp(it.SplitCount ?? 2, 2, 99),
+                SharedWith = it.SharedWith?.Trim() ?? "",
                 CreatedAt = it.CreatedAt ?? now,
                 UpdatedAt = it.UpdatedAt ?? now,
             });
@@ -145,6 +152,7 @@ public static class DataSerializer
                 DueDate = TryParseDate(p.DueDate, out var due) ? due : date,
                 Amount = p.Amount.Value,
                 Currency = Catalog.ParseCurrency(p.Currency),
+                MyShare = p.MyShare is { } ms && ms >= 0 && ms <= 1 ? ms : 1m,
             });
         }
 

@@ -385,3 +385,29 @@ label.btn { position: relative; }
   height: 36px; padding: 0 14px; border: 0; border-radius: 9px; cursor: pointer;
   background: var(--accent); color: var(--accent-ink); font: 600 13px var(--sans);
 }
+
+/* ---------- valor sem setinhas ---------- */
+input.no-spin::-webkit-outer-spin-button,
+input.no-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+input.no-spin { -moz-appearance: textfield; appearance: textfield; }
+.field input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+.field input[type=number]::-webkit-outer-spin-button,
+.field input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* ---------- quem paga ---------- */
+fieldset.share { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 14px; margin: 0; gap: 10px; min-width: 0; }
+fieldset.share legend { padding: 0 6px; font-size: 12px; color: var(--muted); font-weight: 500; }
+.segmented { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+.segmented button {
+  height: 34px; border: 0; border-radius: 7px; background: transparent; color: var(--muted);
+  font: 500 13px var(--sans); cursor: pointer;
+}
+.segmented button[aria-checked="true"] { background: #1F2228; color: var(--text); }
+.share-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.share-hint { font-size: 12px; color: var(--muted); font-weight: 400; }
+.optional { color: var(--faint); font-weight: 400; }
+.share-tag { color: var(--muted); }
+.cell-price .my-part { display: block; font-size: 11px; color: var(--muted); font-weight: 400; margin-top: 2px; }
+@media (max-width: 520px) { .share-row { grid-template-columns: minmax(0, 1fr); } }
+.history-amount { text-align: right; }
+.history-amount .my-part { display: block; font-size: 11px; color: var(--muted); }

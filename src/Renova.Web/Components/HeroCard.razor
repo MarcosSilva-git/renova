@@ -4,7 +4,13 @@
     var big = Math.Abs(Item.Days).ToString("00");
     var unit = overdue ? (Item.Days == -1 ? "dia de atraso" : "dias de atraso") : Item.Days == 1 ? "dia" : "dias";
     var due = Item.Days == 0 ? "vence hoje" : $"vence {Format.ShortDate(it.NextDue, Today)}";
-    var meta = $"{(string.IsNullOrWhiteSpace(it.Provider) ? Item.CategoryInfo.Label : it.Provider)} · {due} · {Format.Money(it.Amount, it.Currency)}{Item.CycleInfo.Suffix}{(it.AutoRenew ? " · renovação automática" : "")}";
+    var share = it.Share switch
+    {
+        ShareMode.Split => $" · sua parte {Format.Money(it.Amount * it.MyShare, it.Currency)}",
+        ShareMode.Others => $" · pago por {(string.IsNullOrWhiteSpace(it.SharedWith) ? "outra pessoa" : it.SharedWith)}",
+        _ => "",
+    };
+    var meta = $"{(string.IsNullOrWhiteSpace(it.Provider) ? Item.CategoryInfo.Label : it.Provider)} · {due} · {Format.Money(it.Amount, it.Currency)}{Item.CycleInfo.Suffix}{share}{(it.AutoRenew ? " · renovação automática" : "")}";
 }
 <section class="card hero dots @Item.UrgencyClass">
     <div class="hero-main">

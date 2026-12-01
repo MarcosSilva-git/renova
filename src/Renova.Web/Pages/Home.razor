@@ -87,7 +87,7 @@ else
     @switch (_dialog)
     {
         case Dialog.Item:
-            <ItemDialog Item="_editing" Today="today" OnSave="SaveItemAsync" OnDelete="DeleteItemAsync" OnToggleArchive="ToggleArchiveAsync" OnClose="Close" />
+            <ItemDialog Item="_editing" Today="today" Providers="State.ProviderHints()" OnSave="SaveItemAsync" OnDelete="DeleteItemAsync" OnToggleArchive="ToggleArchiveAsync" OnClose="Close" />
             break;
         case Dialog.Settings:
             <SettingsDialog Settings="State.Data.Settings" Email="@State.CloudEmail" RatesUpdatedAt="State.Data.Settings.RatesUpdatedAt"

@@ -1,6 +1,6 @@
 @{
     var rows = Catalog.Categories
-        .Select(c => (Info: c, Value: Items.Where(i => i.Item.Category == c.Category).Sum(i => i.MonthlyBase ?? 0)))
+        .Select(c => (Info: c, Value: Items.Where(i => i.Item.Category == c.Category).Sum(i => i.MyMonthly ?? 0)))
         .Where(r => r.Value > 0)
         .OrderByDescending(r => r.Value)
         .ToList();
