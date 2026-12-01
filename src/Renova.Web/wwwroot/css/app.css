@@ -276,3 +276,5 @@ label.btn { position: relative; }
 }
 #blazor-error-ui .reload { color: var(--accent); margin-left: 8px; }
 #blazor-error-ui .dismiss { float: right; cursor: pointer; color: var(--muted); }
+
+.error-text { color: var(--red); margin: 0; }

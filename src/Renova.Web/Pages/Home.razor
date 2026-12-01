@@ -38,7 +38,8 @@
     }
     else if (view.Items.Count == 0)
     {
-        <EmptyState CanLinkFile="State.FileSupported" OnNew="NewItem" OnOpenFile="OpenFileAsync" OnSample="LoadSampleAsync" OnUpload="UploadAsync" />
+        <EmptyState CanSignIn="@(State.CloudEmail is null && State.CloudStatus is CloudStatus.SignedOut or CloudStatus.Error)"
+                    OnNew="NewItem" OnSample="LoadSampleAsync" OnSignIn="SignInAsync" />
     }
     else
     {
@@ -52,9 +53,7 @@
                        OnFilter="State.SetFilter" OnPay="PayAsync" OnEdit="EditItem" />
             <aside class="aside">
                 <CategoryCard Items="view.Items" />
-                <DataFileCard Status="State.FileStatus" FileName="@State.FileName" Supported="State.FileSupported" ItemCount="view.Items.Count"
-                              OnCreate="CreateFileAsync" OnOpen="OpenFileAsync" OnReconnect="ReconnectAsync" OnUnlink="UnlinkAsync"
-                              OnExport="ExportAsync" OnUpload="UploadAsync" />
+                <CloudCard Status="State.CloudStatus" Email="@State.CloudEmail" Error="@State.CloudError" OnSignIn="SignInAsync" OnSignOut="SignOutAsync" />
             </aside>
         </div>
     }
@@ -68,9 +67,6 @@
     case Dialog.Settings:
         <SettingsDialog Settings="State.Data.Settings" OnSave="SaveRatesAsync" OnWipe="WipeAsync" OnClose="Close" />
         break;
-    case Dialog.Import when _pending is not null:
-        <ImportDialog Incoming="_pending.Data" CurrentCount="State.Data.Items.Count" OnChoose="FinishImportAsync" OnCancel="CancelImportAsync" />
-        break;
     case Dialog.History:
         <HistoryDialog Data="State.Data" Today="today" OnClose="Close" />
         break;
@@ -79,19 +75,15 @@
 <ToastHost />
 
 @code {
-    private enum Dialog { None, Item, Settings, Import, History }
-
-    private sealed record PendingImport(RenovaData Data, bool FromPicker);
+    private enum Dialog { None, Item, Settings, History }
 
     private Dialog _dialog = Dialog.None;
     private Item? _editing;
-    private PendingImport? _pending;
 
     protected override async Task OnInitializedAsync()
     {
         State.Changed += OnStateChanged;
-        var error = await State.InitializeAsync();
-        if (error is not null) Toasts.Error(error);
+        await State.InitializeAsync();
     }
 
     private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
@@ -147,7 +139,21 @@
         Toasts.Show($"{result.Name} pago · próximo vencimento {Format.ShortDate(result.NextDue, Rules.Today())}", "Desfazer", result.Undo);
     }
 
-    private async Task LoadSampleAsync() => await State.ReplaceAllAsync(DataOps.Sample(Rules.Today()), writeFile: false);
+    private async Task LoadSampleAsync() => await State.ReplaceAllAsync(DataOps.Sample(Rules.Today()), pushCloud: false);
+
+    // ---------------------------------------------------------------- nuvem
+
+    private async Task SignInAsync()
+    {
+        var error = await State.SignInAsync();
+        if (error is not null) Toasts.Error(error);
+    }
+
+    private async Task SignOutAsync()
+    {
+        await State.SignOutAsync();
+        Toasts.Show("Você saiu da conta. Os dados continuam neste navegador.");
+    }
 
     // ---------------------------------------------------------------- ajustes
 
@@ -160,98 +166,9 @@
 
     private async Task WipeAsync()
     {
-        if (!await Js.ConfirmAsync("Apagar todos os dados deste navegador? Exporte antes se quiser uma cópia.")) return;
+        if (!await Js.ConfirmAsync("Apagar os dados deste navegador e sair da conta? O que está na nuvem não é apagado.")) return;
         Close();
-        await State.WipeAsync();
+        await State.WipeLocalAsync();
         Toasts.Show("Dados apagados deste navegador");
     }
-
-    // ---------------------------------------------------------------- arquivo
-
-    private async Task CreateFileAsync()
-    {
-        var result = await State.CreateFileAsync();
-        if (result == "saved") Toasts.Show("Arquivo criado. A partir de agora tudo é salvo nele.");
-        else if (result != "aborted") Toasts.Error("Não foi possível criar o arquivo.");
-    }
-
-    private async Task OpenFileAsync()
-    {
-        try
-        {
-            var text = await State.PickFileAsync();
-            if (text is not null) await StartImportAsync(text, fromPicker: true);
-        }
-        catch (JSException)
-        {
-            Toasts.Error("Não foi possível abrir o arquivo.");
-        }
-    }
-
-    private async Task UploadAsync(InputFileChangeEventArgs e)
-    {
-        try
-        {
-            await using var stream = e.File.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
-            using var reader = new StreamReader(stream);
-            await StartImportAsync(await reader.ReadToEndAsync(), fromPicker: false);
-        }
-        catch (IOException)
-        {
-            Toasts.Error("Arquivo grande demais ou ilegível (limite de 5 MB).");
-        }
-    }
-
-    private async Task StartImportAsync(string text, bool fromPicker)
-    {
-        var result = DataSerializer.Parse(text);
-        if (!result.Ok)
-        {
-            if (fromPicker) await State.DiscardPendingAsync();
-            Toasts.Error("Arquivo inválido: " + string.Join(" ", result.Errors.Take(2)));
-            return;
-        }
-
-        if (State.Data.Items.Count == 0)
-        {
-            await State.ApplyImportAsync(result.Data!, merge: false, fromPicker);
-            Toasts.Show($"{result.Data!.Items.Count} itens importados");
-            return;
-        }
-
-        _pending = new PendingImport(result.Data!, fromPicker);
-        _dialog = Dialog.Import;
-    }
-
-    private async Task FinishImportAsync(bool merge)
-    {
-        var pending = _pending;
-        _pending = null;
-        Close();
-        if (pending is null) return;
-        await State.ApplyImportAsync(pending.Data, merge, pending.FromPicker);
-        Toasts.Show(merge ? "Dados mesclados" : $"{pending.Data.Items.Count} itens importados");
-    }
-
-    private async Task CancelImportAsync()
-    {
-        if (_pending?.FromPicker == true) await State.DiscardPendingAsync();
-        _pending = null;
-        Close();
-    }
-
-    private async Task ReconnectAsync()
-    {
-        var error = await State.ReconnectAsync();
-        if (error is null) Toasts.Show("Arquivo reconectado");
-        else Toasts.Error(error);
-    }
-
-    private async Task UnlinkAsync()
-    {
-        await State.UnlinkFileAsync();
-        Toasts.Show("Arquivo desvinculado. Os dados continuam no navegador.");
-    }
-
-    private Task ExportAsync() => State.ExportAsync(Rules.Today()).AsTask();
 }

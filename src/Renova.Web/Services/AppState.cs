@@ -1,23 +1,31 @@
-using Renova.Core;
+using Microsoft.JSInterop;
 using Renova.Core.Domain;
 using Renova.Core.Models;
 using Renova.Core.Serialization;
 
 namespace Renova.Web.Services;
 
-public enum FileStatus { None, Saved, Saving, Permission, Error, Unsupported }
+public enum CloudStatus { Unavailable, Connecting, SignedOut, Syncing, Synced, Error }
 
 public sealed record DashboardView(List<DerivedItem> Items, List<DerivedItem> Visible, Summary Summary);
 
 public sealed record PaidResult(string Name, DateOnly NextDue, Func<Task> Undo);
 
 /// <summary>
-/// Estado da aplicação. Fonte imediata: localStorage. Espelho durável: arquivo .json vinculado.
+/// Estado da aplicação.
+/// Fonte da verdade: Firestore (login Google), sincronizado entre aparelhos.
+/// Cache local: localStorage — o app abre na hora e funciona offline.
 /// </summary>
 public sealed class AppState(RenovaJs js)
 {
     private const string StorageKey = "renova:data";
-    private CancellationTokenSource? _writeCts;
+    private const string LastSyncKey = "renova:lastSync";
+
+    private CancellationTokenSource? _cloudCts;
+    private DotNetObjectReference<AppState>? _callbacks;
+
+    /// <summary>UpdatedAt (ticks UTC) da última versão em comum com a nuvem.</summary>
+    private long? _lastSync;
 
     public RenovaData Data { get; private set; } = RenovaData.Empty();
     public bool Loaded { get; private set; }
@@ -25,16 +33,16 @@ public sealed class AppState(RenovaJs js)
     public string Query { get; private set; } = "";
     public string Filter { get; private set; } = "all";
 
-    public bool FileSupported { get; private set; }
-    public FileStatus FileStatus { get; private set; } = FileStatus.None;
-    public string? FileName { get; private set; }
+    public CloudStatus CloudStatus { get; private set; } = CloudStatus.Connecting;
+    public string? CloudEmail { get; private set; }
+    public string? CloudError { get; private set; }
 
     public event Action? Changed;
     private void Notify() => Changed?.Invoke();
 
     // ------------------------------------------------------------ início
 
-    public async Task<string?> InitializeAsync()
+    public async Task InitializeAsync()
     {
         var local = await js.StorageGetAsync(StorageKey);
         if (local is not null)
@@ -43,32 +51,20 @@ public sealed class AppState(RenovaJs js)
             if (parsed.Ok) Data = parsed.Data!;
         }
 
-        FileSupported = await js.FsSupportedAsync();
-        FileStatus = ParseStatus(await js.InitFileAsync());
-        string? error = null;
-        if (FileStatus is FileStatus.Saved or FileStatus.Permission) FileName = await js.FileNameAsync();
-        if (FileStatus == FileStatus.Saved)
-        {
-            var text = await js.ReadFileAsync();
-            if (text is not null) error = await ReconcileAsync(text);
-        }
+        var raw = await js.StorageGetAsync(LastSyncKey);
+        _lastSync = long.TryParse(raw, out var ticks) ? ticks : null;
 
         await js.RegisterShortcutsAsync();
         Loaded = true;
         Notify();
-        return error;
-    }
 
-    /// <summary>Com um arquivo vinculado, fica com a versão mais recente (navegador × arquivo).</summary>
-    private async Task<string?> ReconcileAsync(string text)
-    {
-        var res = DataSerializer.Parse(text);
-        if (!res.Ok) return "O arquivo vinculado é inválido: " + res.Errors[0];
-
-        var fileNewer = (res.Data!.UpdatedAt ?? DateTimeOffset.MinValue) >= (Data.UpdatedAt ?? DateTimeOffset.MinValue);
-        if (Data.Items.Count == 0 || fileNewer) await ReplaceAllAsync(res.Data, writeFile: false);
-        else ScheduleWrite(DataSerializer.Serialize(Data)); // o navegador tem algo mais novo
-        return null;
+        _callbacks = DotNetObjectReference.Create(this);
+        if (!await js.CloudInitAsync(_callbacks))
+        {
+            CloudStatus = CloudStatus.Unavailable;
+            Notify();
+        }
+        // se deu certo, OnAuthChanged chega logo em seguida com o estado do login
     }
 
     // ------------------------------------------------------------ leitura
@@ -95,41 +91,22 @@ public sealed class AppState(RenovaJs js)
     {
         mutate(Data);
         Data.UpdatedAt = DateTimeOffset.UtcNow;
-        await PersistAsync(writeFile: true);
+        await PersistLocalAsync();
+        ScheduleCloudSave();
         Notify();
     }
 
-    public async Task ReplaceAllAsync(RenovaData next, bool writeFile = true)
+    public async Task ReplaceAllAsync(RenovaData next, bool pushCloud = true)
     {
         Data = next;
         Data.UpdatedAt ??= DateTimeOffset.UtcNow;
-        await PersistAsync(writeFile);
+        await PersistLocalAsync();
+        if (pushCloud) ScheduleCloudSave();
         Notify();
     }
 
-    private async Task PersistAsync(bool writeFile)
-    {
-        var json = DataSerializer.Serialize(Data);
-        await js.StorageSetAsync(StorageKey, json);
-        if (writeFile) ScheduleWrite(json);
-    }
-
-    private void ScheduleWrite(string json)
-    {
-        if (FileStatus is FileStatus.None or FileStatus.Unsupported or FileStatus.Permission) return;
-        _writeCts?.Cancel();
-        var cts = _writeCts = new CancellationTokenSource();
-        FileStatus = FileStatus.Saving;
-        _ = WriteLaterAsync(json, cts.Token);
-    }
-
-    private async Task WriteLaterAsync(string json, CancellationToken ct)
-    {
-        try { await Task.Delay(400, ct); }
-        catch (TaskCanceledException) { return; }
-        FileStatus = ParseStatus(await js.WriteFileAsync(json));
-        Notify();
-    }
+    private async Task PersistLocalAsync() =>
+        await js.StorageSetAsync(StorageKey, DataSerializer.Serialize(Data));
 
     // ------------------------------------------------------------ itens
 
@@ -194,78 +171,161 @@ public sealed class AppState(RenovaJs js)
         d.Settings.Rates["EUR"] = eur;
     });
 
-    public async Task WipeAsync()
+    /// <summary>Apaga só a cópia deste navegador (e sai da conta). A nuvem continua intacta.</summary>
+    public async Task WipeLocalAsync()
     {
-        await UnlinkFileAsync();
-        await ReplaceAllAsync(RenovaData.Empty(), writeFile: false);
+        if (CloudEmail is not null) await SignOutAsync();
+        await SetLastSyncAsync(null);
+        await ReplaceAllAsync(RenovaData.Empty(), pushCloud: false);
     }
 
-    // ------------------------------------------------------------ arquivo
+    // ------------------------------------------------------------ nuvem (Firebase)
 
-    /// <summary>'saved' | 'aborted' | 'error' | 'permission'</summary>
-    public async Task<string> CreateFileAsync()
+    /// <summary>null = ok; senão, mensagem para o usuário.</summary>
+    public async Task<string?> SignInAsync()
     {
-        var result = await js.CreateFileAsync(DataSerializer.Serialize(Data));
-        if (result != "aborted")
+        CloudError = null;
+        var result = await js.CloudSignInAsync();
+        return result switch
         {
-            FileStatus = ParseStatus(result);
-            FileName = await js.FileNameAsync();
+            null or "cancelado" => null,
+            "indisponivel" => "Não foi possível carregar o Firebase. Verifique a conexão.",
+            "auth/unauthorized-domain" => "Este domínio não está autorizado no Firebase (Authentication → Configurações → Domínios autorizados).",
+            "auth/network-request-failed" => "Sem conexão com a internet.",
+            _ => $"Não foi possível entrar ({result}).",
+        };
+    }
+
+    public async Task SignOutAsync()
+    {
+        _cloudCts?.Cancel();
+        await js.CloudSignOutAsync();
+    }
+
+    [JSInvokable]
+    public async Task OnAuthChanged(string? email)
+    {
+        CloudEmail = email;
+        CloudError = null;
+        if (email is null)
+        {
+            _cloudCts?.Cancel();
+            await SetLastSyncAsync(null); // a próxima conta conectada começa do zero (mescla)
+        }
+        CloudStatus = email is null ? CloudStatus.SignedOut : CloudStatus.Syncing;
+        Notify();
+    }
+
+    [JSInvokable]
+    public Task OnCloudError(string code)
+    {
+        CloudStatus = CloudStatus.Error;
+        CloudError = code == "permission-denied"
+            ? "Acesso negado pelo Firestore. Confira as regras de segurança."
+            : $"Erro de sincronização ({code}).";
+        Notify();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Chega a cada mudança no documento da nuvem. Compara com a última versão em comum (_lastSync):
+    /// só a nuvem mudou → adota a nuvem; só o local mudou → envia; os dois mudaram → mescla e envia.
+    /// </summary>
+    [JSInvokable]
+    public async Task OnCloudData(string? json)
+    {
+        var localHasData = Data.Items.Count > 0 || Data.Payments.Count > 0;
+
+        if (json is null)
+        {
+            // primeira vez nesta conta: sobe o que tiver aqui
+            if (localHasData) ScheduleCloudSave();
+            else CloudStatus = CloudStatus.Synced;
             Notify();
-        }
-        return result;
-    }
-
-    public ValueTask<string?> PickFileAsync() => js.PickFileAsync();
-    public ValueTask DiscardPendingAsync() => js.DiscardPendingAsync();
-
-    /// <summary>Aplica uma importação já validada. Se veio de "Abrir arquivo", vincula aquele arquivo.</summary>
-    public async Task ApplyImportAsync(RenovaData incoming, bool merge, bool fromPicker)
-    {
-        if (fromPicker)
-        {
-            FileName = await js.AdoptPendingAsync();
-            FileStatus = FileStatus.Saved;
+            return;
         }
 
-        if (merge)
+        var res = DataSerializer.Parse(json);
+        if (!res.Ok)
         {
-            Data = DataOps.Merge(Data, incoming);
-            await CommitAsync(_ => { });
+            CloudStatus = CloudStatus.Error;
+            CloudError = "Os dados na nuvem estão inválidos: " + res.Errors[0];
+            Notify();
+            return;
+        }
+
+        var cloud = res.Data!;
+        var cloudTicks = cloud.UpdatedAt?.UtcTicks;
+        var localTicks = Data.UpdatedAt?.UtcTicks;
+
+        if (cloudTicks == localTicks)
+        {
+            await SetLastSyncAsync(cloud.UpdatedAt);
+            if (_cloudCts is null || _cloudCts.IsCancellationRequested) CloudStatus = CloudStatus.Synced;
+            Notify();
+            return;
+        }
+
+        var cloudChanged = cloudTicks != _lastSync;
+        var localChanged = localHasData && localTicks != _lastSync;
+
+        if (cloudChanged && localChanged)
+        {
+            Data = DataOps.Merge(Data, cloud);
+            Data.UpdatedAt = DateTimeOffset.UtcNow;
+            await PersistLocalAsync();
+            ScheduleCloudSave();
+        }
+        else if (cloudChanged)
+        {
+            Data = cloud;
+            await PersistLocalAsync();
+            await SetLastSyncAsync(cloud.UpdatedAt);
+            CloudStatus = CloudStatus.Synced;
         }
         else
         {
-            await ReplaceAllAsync(incoming);
+            ScheduleCloudSave();
         }
-    }
 
-    public async Task<string?> ReconnectAsync()
-    {
-        if (!await js.ReconnectFileAsync()) return "Permissão negada. Os dados continuam salvos no navegador.";
-        FileStatus = FileStatus.Saved;
-        var text = await js.ReadFileAsync();
-        var error = text is null ? null : await ReconcileAsync(text);
-        Notify();
-        return error;
-    }
-
-    public async Task UnlinkFileAsync()
-    {
-        _writeCts?.Cancel();
-        await js.UnlinkFileAsync();
-        FileName = null;
-        FileStatus = FileSupported ? FileStatus.None : FileStatus.Unsupported;
         Notify();
     }
 
-    public ValueTask ExportAsync(DateOnly today) =>
-        js.DownloadAsync($"renova-{today:yyyy-MM-dd}.json", DataSerializer.Serialize(Data));
-
-    private static FileStatus ParseStatus(string status) => status switch
+    private void ScheduleCloudSave()
     {
-        "saved" => FileStatus.Saved,
-        "permission" => FileStatus.Permission,
-        "error" => FileStatus.Error,
-        "unsupported" => FileStatus.Unsupported,
-        _ => FileStatus.None,
-    };
+        if (CloudEmail is null) return;
+        _cloudCts?.Cancel();
+        var cts = _cloudCts = new CancellationTokenSource();
+        CloudStatus = CloudStatus.Syncing;
+        _ = CloudSaveLaterAsync(cts);
+    }
+
+    private async Task CloudSaveLaterAsync(CancellationTokenSource cts)
+    {
+        try { await Task.Delay(600, cts.Token); }
+        catch (TaskCanceledException) { return; }
+
+        var version = Data.UpdatedAt;
+        var ok = await js.CloudSaveAsync(DataSerializer.Serialize(Data));
+        if (cts.IsCancellationRequested) return; // outra gravação mais nova assumiu
+
+        if (ok)
+        {
+            await SetLastSyncAsync(version);
+            CloudStatus = CloudStatus.Synced;
+        }
+        else
+        {
+            CloudStatus = CloudStatus.Error;
+            CloudError = "Não foi possível salvar na nuvem.";
+        }
+        cts.Cancel(); // marca esta gravação como concluída
+        Notify();
+    }
+
+    private async Task SetLastSyncAsync(DateTimeOffset? version)
+    {
+        _lastSync = version?.UtcTicks;
+        await js.StorageSetAsync(LastSyncKey, _lastSync?.ToString() ?? "");
+    }
 }

@@ -19,19 +19,11 @@ public sealed class RenovaJs(IJSRuntime js) : IAsyncDisposable
     public ValueTask<string?> StorageGetAsync(string key) => Call<string?>("storageGet", key);
     public ValueTask<bool> StorageSetAsync(string key, string value) => Call<bool>("storageSet", key, value);
 
-    public ValueTask<bool> FsSupportedAsync() => Call<bool>("fsSupported");
-    public ValueTask<string> InitFileAsync() => Call<string>("initFile");
-    public ValueTask<string?> FileNameAsync() => Call<string?>("fileName");
-    public ValueTask<string?> ReadFileAsync() => Call<string?>("readFile");
-    public ValueTask<bool> ReconnectFileAsync() => Call<bool>("reconnectFile");
-    public ValueTask<string> CreateFileAsync(string json) => Call<string>("createFile", json);
-    public ValueTask<string?> PickFileAsync() => Call<string?>("pickFile");
-    public ValueTask<string?> AdoptPendingAsync() => Call<string?>("adoptPending");
-    public ValueTask DiscardPendingAsync() => Call("discardPending");
-    public ValueTask UnlinkFileAsync() => Call("unlinkFile");
-    public ValueTask<string> WriteFileAsync(string json) => Call<string>("writeFile", json);
+    public ValueTask<bool> CloudInitAsync<T>(DotNetObjectReference<T> callbacks) where T : class => Call<bool>("cloudInit", callbacks);
+    public ValueTask<string?> CloudSignInAsync() => Call<string?>("cloudSignIn");
+    public ValueTask CloudSignOutAsync() => Call("cloudSignOut");
+    public ValueTask<bool> CloudSaveAsync(string json) => Call<bool>("cloudSave", json);
 
-    public ValueTask DownloadAsync(string name, string json) => Call("download", name, json);
     public ValueTask RegisterShortcutsAsync() => Call("registerShortcuts");
     public ValueTask<bool> ConfirmAsync(string message) => js.InvokeAsync<bool>("confirm", message);
 

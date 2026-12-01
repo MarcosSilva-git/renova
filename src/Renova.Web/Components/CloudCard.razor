@@ -1,0 +1,61 @@
+@{
+    var (tone, label) = Status switch
+    {
+        CloudStatus.Synced => ("ok", "Sincronizado"),
+        CloudStatus.Syncing => ("soon", "Sincronizando…"),
+        CloudStatus.Connecting => ("muted", "Conectando…"),
+        CloudStatus.Error => ("critical", "Erro"),
+        CloudStatus.Unavailable => ("muted", "Indisponível"),
+        _ => ("muted", "Desconectado"),
+    };
+    var signedIn = Email is not null;
+}
+<section class="card pad-lg stack-14">
+    <div class="card-head">
+        <h2>Nuvem</h2>
+        <span class="status s-@tone"><i class="dot"></i>@label</span>
+    </div>
+
+    <div class="file-box">
+        <span class="file-icon"><Icon Name="cloud" Size="18" /></span>
+        <div class="stack">
+            @if (signedIn)
+            {
+                <span class="ellipsis">@Email</span>
+                <span class="muted small">Mesmos dados no celular e no computador</span>
+            }
+            else if (Status == CloudStatus.Unavailable)
+            {
+                <span>Sem conexão com o Firebase</span>
+                <span class="muted small">Os dados continuam salvos neste navegador</span>
+            }
+            else
+            {
+                <span>Entre para sincronizar</span>
+                <span class="muted small">Use a mesma conta Google em todos os aparelhos</span>
+            }
+        </div>
+    </div>
+
+    @if (Error is not null)
+    {
+        <p class="small error-text">@Error</p>
+    }
+
+    @if (signedIn)
+    {
+        <button type="button" class="btn btn-link small" @onclick="OnSignOut">Sair da conta</button>
+    }
+    else if (Status is CloudStatus.SignedOut or CloudStatus.Error)
+    {
+        <button type="button" class="btn btn-primary" @onclick="OnSignIn"><Icon Name="google" Size="16" />Entrar com Google</button>
+    }
+</section>
+
+@code {
+    [Parameter] public CloudStatus Status { get; set; }
+    [Parameter] public string? Email { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback OnSignIn { get; set; }
+    [Parameter] public EventCallback OnSignOut { get; set; }
+}

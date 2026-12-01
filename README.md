@@ -11,20 +11,28 @@ Controle pessoal de assinaturas e vencimentos (domínios, VPS, softwares, servi�
 - "Marcar pago" avança o vencimento um ciclo e registra no histórico, com desfazer
 - Ciclos mensal, trimestral, semestral, anual e bienal
 - Filtro por categoria e busca (⌘K / Ctrl+K)
+- Sincronização entre aparelhos com login Google (Firebase)
 - Responsivo
 
 ## Onde ficam os dados
 
 | Camada | Para quê |
 |---|---|
-| `localStorage` | Cópia imediata no navegador: o site abre já com tudo |
-| Arquivo `.json` vinculado | Fonte durável. Em Chrome/Edge (desktop) o app grava sozinho no arquivo a cada alteração (File System Access API via JS interop) |
-| Exportar / Importar | Plano B para Firefox, Safari e celular |
+| **Firestore** (Firebase) | Fonte da verdade. Com login Google, os mesmos dados no celular e no computador, atualizados em tempo real |
+| `localStorage` | Cache local: o site abre na hora e funciona offline; sem login, é o único armazenamento |
 
-Ao abrir o site com um arquivo vinculado, o app compara o `updatedAt` do navegador e do arquivo e fica com o mais recente.
-Na importação você escolhe **Substituir** ou **Mesclar** (por `id`; em conflito vale o item editado por último).
+- Documento: `users/{uid}/renova/data`, com o JSON completo no campo `json` (formato abaixo).
+- Regras de segurança em [`firestore.rules`](firestore.rules): cada conta só acessa o próprio documento.
+- Sincronização: o app guarda a versão em comum com a nuvem. Se só a nuvem mudou, adota a nuvem; se só este
+  aparelho mudou, envia; se os dois mudaram (ex.: edição offline), mescla por item e envia.
+- O SDK do Firebase (13.4.0) é carregado sob demanda pelo CDN em `wwwroot/js/renova.js`, junto com a configuração
+  pública do app web. Se o CDN falhar, o app continua funcionando só com o cache local.
 
-Dica: guarde o `renova.json` numa pasta do Google Drive / Dropbox / OneDrive para usar em outros dispositivos.
+### Configuração do Firebase
+
+1. Authentication → Método de login → **Google** ativado.
+2. Authentication → Configurações → Domínios autorizados → `renova.katiauman.com.br` (o `localhost` já vem liberado).
+3. Firestore Database (edição Standard, banco `(default)`) com as regras de `firestore.rules`.
 
 ## Rodando
 
@@ -43,7 +51,7 @@ dotnet publish src/Renova.Web -c Release -o out
 ```
 
 O conteúdo de `out/wwwroot` é um site estático: sirva em qualquer hospedagem (nginx na sua VPS, Cloudflare Pages, Netlify…).
-A gravação automática no arquivo exige **HTTPS** (ou `localhost`).
+Se mudar de domínio, adicione o novo em *Domínios autorizados* do Firebase.
 
 **GitHub Pages:** o workflow em `.github/workflows/deploy.yml` roda os testes, publica e envia para o Pages a cada push na `main`.
 O site está em **https://renova.katiauman.com.br** (domínio definido em `src/Renova.Web/wwwroot/CNAME`; no DNS, um CNAME `renova` → `marcossilva-git.github.io`).
@@ -59,13 +67,13 @@ src/
     Domain/Rules.cs            vencimento, urgência, custo mensal, monograma
     Domain/Format.cs           R$ 1.234,56 e "05 dez" (pt-BR feito à mão)
     Domain/DataOps.cs          mescla e dados de exemplo
-    Serialization/             leitura/validação do .json (System.Text.Json com source generation)
+    Serialization/             leitura/validação do JSON (System.Text.Json com source generation)
   Renova.Web/                  Blazor WebAssembly
-    Pages/Home.razor           a tela, fluxos de importação/arquivo
+    Pages/Home.razor           a tela e os fluxos de login/sincronização
     Components/                Hero, KPIs, linha do tempo, lista, diálogos, toasts
-    Services/AppState.cs       estado + localStorage + gravação no arquivo (com debounce)
+    Services/AppState.cs       estado, cache local e sincronização com o Firestore
     Services/RenovaJs.cs       ponte para wwwroot/js/renova.js
-    wwwroot/js/renova.js       File System Access API, IndexedDB, download, atalhos
+    wwwroot/js/renova.js       Firebase (Auth + Firestore), localStorage, atalhos
     wwwroot/css/app.css        tema (tokens no :root)
 tests/
   Renova.Core.Tests/           xUnit
@@ -75,12 +83,12 @@ Decisões:
 
 - **`InvariantGlobalization`**: a formatação pt-BR é feita em `Format.cs`, então o app não baixa os dados de ICU (download menor).
 - **Source generation no JSON**: compatível com o trimming do publish, sem reflexão.
-- **JS só onde o .NET não alcança**: a File System Access API e o IndexedDB (que guarda o "handle" do arquivo entre visitas).
+- **JS só onde o .NET não alcança**: o SDK do Firebase (login com popup do Google e listener em tempo real do Firestore).
 - **Página única sem roteador**: funciona no GitHub Pages sem o truque do `404.html`.
 
-## Formato do arquivo
+## Formato dos dados
 
-Compatível com a versão anterior em JavaScript puro.
+É o conteúdo do campo `json` no Firestore (e do cache local).
 
 ```json
 {
