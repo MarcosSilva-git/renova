@@ -1,29 +1,8 @@
 <div class="login dots">
-    <main class="login-card" aria-labelledby="login-title">
+    <main class="login-card" aria-label="Entrar no Renova">
         <div class="login-brand">
             <span class="brand-mark brand-mark-lg" aria-hidden="true"><Icon Name="logo" Size="22" Stroke="2.4" /></span>
             <span>Renova</span>
-        </div>
-
-        <h1 id="login-title">Seus vencimentos, sempre à vista.</h1>
-        <p class="muted">
-            Domínios, servidores e assinaturas num só lugar, com os mesmos dados no celular e no computador.
-        </p>
-
-        @* prévia decorativa do painel *@
-        <div class="login-preview" aria-hidden="true">
-            <div class="login-countdown u-critical">
-                <span class="mono num">04</span>
-                <div class="stack">
-                    <span class="eyebrow mono"><i class="dot"></i>Próximo vencimento</span>
-                    <strong>VPS · produção</strong>
-                </div>
-            </div>
-            <ul class="login-list">
-                <li class="u-critical"><span>Domínio</span><span class="badge mono">7 dias</span></li>
-                <li class="u-soon"><span>E-mail profissional</span><span class="badge mono">11 dias</span></li>
-                <li class="u-ok"><span>Backups</span><span class="badge mono">46 dias</span></li>
-            </ul>
         </div>
 
         <button type="button" class="btn btn-google btn-lg" disabled="@Busy" @onclick="OnSignIn">
