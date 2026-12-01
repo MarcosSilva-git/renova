@@ -1,0 +1,63 @@
+<div class="login dots">
+    <main class="login-card" aria-labelledby="login-title">
+        <div class="login-brand">
+            <span class="brand-mark brand-mark-lg" aria-hidden="true"><Icon Name="logo" Size="22" Stroke="2.4" /></span>
+            <span>Renova</span>
+        </div>
+
+        <h1 id="login-title">Seus vencimentos, sempre à vista.</h1>
+        <p class="muted">
+            Domínios, servidores e assinaturas num só lugar, com os mesmos dados no celular e no computador.
+        </p>
+
+        @* prévia decorativa do painel *@
+        <div class="login-preview" aria-hidden="true">
+            <div class="login-countdown u-critical">
+                <span class="mono num">04</span>
+                <div class="stack">
+                    <span class="eyebrow mono"><i class="dot"></i>Próximo vencimento</span>
+                    <strong>VPS · produção</strong>
+                </div>
+            </div>
+            <ul class="login-list">
+                <li class="u-critical"><span>Domínio</span><span class="badge mono">7 dias</span></li>
+                <li class="u-soon"><span>E-mail profissional</span><span class="badge mono">11 dias</span></li>
+                <li class="u-ok"><span>Backups</span><span class="badge mono">46 dias</span></li>
+            </ul>
+        </div>
+
+        <button type="button" class="btn btn-google btn-lg" disabled="@Busy" @onclick="OnSignIn">
+            @if (Busy)
+            {
+                <span class="spinner" aria-hidden="true"></span>
+                <span>Entrando…</span>
+            }
+            else
+            {
+                <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+                    <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3c-1.6 4.7-6.1 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z" />
+                    <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+                    <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2c-2 1.5-4.5 2.4-7.2 2.4-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+                    <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z" />
+                </svg>
+                <span>Entrar com Google</span>
+            }
+        </button>
+
+        @if (Error is not null)
+        {
+            <p class="small error-text" role="alert">@Error</p>
+        }
+
+        <p class="muted small login-foot">
+            <Icon Name="lock" Size="13" />
+            Seus dados ficam na sua conta. Só você tem acesso.
+        </p>
+    </main>
+</div>
+
+@code {
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback OnSignIn { get; set; }
+}

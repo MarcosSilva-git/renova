@@ -31,8 +31,8 @@
             }
             else
             {
-                <span>Entre para sincronizar</span>
-                <span class="muted small">Use a mesma conta Google em todos os aparelhos</span>
+                <span>Desconectado</span>
+                <span class="muted small">Entre de novo para sincronizar</span>
             }
         </div>
     </div>
@@ -44,11 +44,7 @@
 
     @if (signedIn)
     {
-        <button type="button" class="btn btn-link small" @onclick="OnSignOut">Sair da conta</button>
-    }
-    else if (Status is CloudStatus.SignedOut or CloudStatus.Error)
-    {
-        <button type="button" class="btn btn-primary" @onclick="OnSignIn"><Icon Name="google" Size="16" />Entrar com Google</button>
+        <button type="button" class="btn btn-ghost" @onclick="OnSignOut">Sair da conta</button>
     }
 </section>
 
@@ -56,6 +52,5 @@
     [Parameter] public CloudStatus Status { get; set; }
     [Parameter] public string? Email { get; set; }
     [Parameter] public string? Error { get; set; }
-    [Parameter] public EventCallback OnSignIn { get; set; }
     [Parameter] public EventCallback OnSignOut { get; set; }
 }

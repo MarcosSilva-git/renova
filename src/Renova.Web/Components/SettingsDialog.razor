@@ -14,15 +14,6 @@
         <p class="muted small">@_status</p>
     }
 
-    <hr />
-    <div class="danger-zone">
-        <div>
-            <strong>Apagar dados deste navegador</strong>
-            <p class="muted small">Também sai da conta. Os dados na nuvem não são apagados.</p>
-        </div>
-        <button type="button" class="btn btn-danger" @onclick="OnWipe">Apagar</button>
-    </div>
-
     <footer class="dialog-foot">
         <div class="spacer"></div>
         <button type="button" class="btn btn-ghost" @onclick="OnClose">Cancelar</button>
@@ -38,7 +29,6 @@
 
     [Parameter, EditorRequired] public Settings Settings { get; set; } = default!;
     [Parameter] public EventCallback<(decimal Usd, decimal Eur)> OnSave { get; set; }
-    [Parameter] public EventCallback OnWipe { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
     private bool Valid => _usd > 0 && _eur > 0;

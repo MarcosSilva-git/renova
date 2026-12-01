@@ -8,68 +8,74 @@
     var view = State.BuildView(today);
 }
 
-<header class="topbar">
-    <a class="brand" href="./" aria-label="Renova — início">
-        <span class="brand-mark" aria-hidden="true"><Icon Name="logo" Size="16" Stroke="2.4" /></span>
-        Renova
-    </a>
-    <div class="spacer"></div>
-    <label class="search">
-        <Icon Name="search" Size="15" />
-        <input id="search" type="search" placeholder="Buscar item ou fornecedor" aria-label="Buscar item ou fornecedor"
-               autocomplete="off" value="@State.Query" @oninput="OnSearch" />
-        <kbd class="mono">⌘K</kbd>
-    </label>
-    <button type="button" class="btn btn-ghost btn-icon" aria-label="Histórico de pagamentos" title="Histórico" @onclick="() => Open(Dialog.History)">
-        <Icon Name="history" Size="18" />
-    </button>
-    <button type="button" class="btn btn-ghost btn-icon" aria-label="Ajustes" title="Ajustes" @onclick="() => Open(Dialog.Settings)">
-        <Icon Name="sliders" Size="18" />
-    </button>
-    <button type="button" class="btn btn-primary" @onclick="NewItem">
-        <Icon Name="plus" Size="14" Stroke="2.6" /><span>Novo item</span>
-    </button>
-</header>
-
-<main class="container">
-    @if (!State.Loaded)
-    {
-        <p class="muted">Carregando…</p>
-    }
-    else if (view.Items.Count == 0)
-    {
-        <EmptyState CanSignIn="@(State.CloudEmail is null && State.CloudStatus is CloudStatus.SignedOut or CloudStatus.Error)"
-                    OnNew="NewItem" OnSample="LoadSampleAsync" OnSignIn="SignInAsync" />
-    }
-    else
-    {
-        <div class="grid-top">
-            <HeroCard Item="view.Items[0]" Today="today" OnPay="PayAsync" />
-            <KpiCards Summary="view.Summary" />
-        </div>
-        <TimelineCard Items="view.Items" Today="today" />
-        <div class="grid-main">
-            <ItemsCard Items="view.Items" Visible="view.Visible" Filter="@State.Filter" Query="@State.Query" Today="today"
-                       OnFilter="State.SetFilter" OnPay="PayAsync" OnEdit="EditItem" />
-            <aside class="aside">
-                <CategoryCard Items="view.Items" />
-                <CloudCard Status="State.CloudStatus" Email="@State.CloudEmail" Error="@State.CloudError" OnSignIn="SignInAsync" OnSignOut="SignOutAsync" />
-            </aside>
-        </div>
-    }
-</main>
-
-@switch (_dialog)
+@if (!State.Loaded || State.CloudStatus == CloudStatus.Connecting)
 {
-    case Dialog.Item:
-        <ItemDialog Item="_editing" Today="today" OnSave="SaveItemAsync" OnDelete="DeleteItemAsync" OnClose="Close" />
-        break;
-    case Dialog.Settings:
-        <SettingsDialog Settings="State.Data.Settings" OnSave="SaveRatesAsync" OnWipe="WipeAsync" OnClose="Close" />
-        break;
-    case Dialog.History:
-        <HistoryDialog Data="State.Data" Today="today" OnClose="Close" />
-        break;
+    <div class="boot"><div><div class="boot-mark"></div>Carregando o Renova…</div></div>
+}
+else if (State.CloudEmail is null && State.CloudStatus != CloudStatus.Unavailable)
+{
+    <LoginScreen Busy="_signingIn" Error="@(_signInError ?? State.CloudError)" OnSignIn="SignInAsync" />
+}
+else
+{
+    <header class="topbar">
+        <a class="brand" href="./" aria-label="Renova — início">
+            <span class="brand-mark" aria-hidden="true"><Icon Name="logo" Size="16" Stroke="2.4" /></span>
+            Renova
+        </a>
+        <div class="spacer"></div>
+        <label class="search">
+            <Icon Name="search" Size="15" />
+            <input id="search" type="search" placeholder="Buscar item ou fornecedor" aria-label="Buscar item ou fornecedor"
+                   autocomplete="off" value="@State.Query" @oninput="OnSearch" />
+            <kbd class="mono">⌘K</kbd>
+        </label>
+        <button type="button" class="btn btn-ghost btn-icon" aria-label="Histórico de pagamentos" title="Histórico" @onclick="() => Open(Dialog.History)">
+            <Icon Name="history" Size="18" />
+        </button>
+        <button type="button" class="btn btn-ghost btn-icon" aria-label="Ajustes" title="Ajustes" @onclick="() => Open(Dialog.Settings)">
+            <Icon Name="sliders" Size="18" />
+        </button>
+        <button type="button" class="btn btn-primary" @onclick="NewItem">
+            <Icon Name="plus" Size="14" Stroke="2.6" /><span>Novo item</span>
+        </button>
+    </header>
+
+    <main class="container">
+        @if (view.Items.Count == 0)
+        {
+            <EmptyState OnNew="NewItem" OnSample="LoadSampleAsync" />
+        }
+        else
+        {
+            <div class="grid-top">
+                <HeroCard Item="view.Items[0]" Today="today" OnPay="PayAsync" />
+                <KpiCards Summary="view.Summary" />
+            </div>
+            <TimelineCard Items="view.Items" Today="today" />
+            <div class="grid-main">
+                <ItemsCard Items="view.Items" Visible="view.Visible" Filter="@State.Filter" Query="@State.Query" Today="today"
+                           OnFilter="State.SetFilter" OnPay="PayAsync" OnEdit="EditItem" />
+                <aside class="aside">
+                    <CategoryCard Items="view.Items" />
+                    <CloudCard Status="State.CloudStatus" Email="@State.CloudEmail" Error="@State.CloudError" OnSignOut="SignOutAsync" />
+                </aside>
+            </div>
+        }
+    </main>
+
+    @switch (_dialog)
+    {
+        case Dialog.Item:
+            <ItemDialog Item="_editing" Today="today" OnSave="SaveItemAsync" OnDelete="DeleteItemAsync" OnClose="Close" />
+            break;
+        case Dialog.Settings:
+            <SettingsDialog Settings="State.Data.Settings" OnSave="SaveRatesAsync" OnClose="Close" />
+            break;
+        case Dialog.History:
+            <HistoryDialog Data="State.Data" Today="today" OnClose="Close" />
+            break;
+    }
 }
 
 <ToastHost />
@@ -79,6 +85,8 @@
 
     private Dialog _dialog = Dialog.None;
     private Item? _editing;
+    private bool _signingIn;
+    private string? _signInError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -145,14 +153,23 @@
 
     private async Task SignInAsync()
     {
-        var error = await State.SignInAsync();
-        if (error is not null) Toasts.Error(error);
+        _signingIn = true;
+        _signInError = null;
+        try
+        {
+            _signInError = await State.SignInAsync();
+        }
+        finally
+        {
+            _signingIn = false;
+        }
     }
 
     private async Task SignOutAsync()
     {
+        if (!await Js.ConfirmAsync("Sair da conta? Os dados continuam salvos na nuvem.")) return;
+        Close();
         await State.SignOutAsync();
-        Toasts.Show("Você saiu da conta. Os dados continuam neste navegador.");
     }
 
     // ---------------------------------------------------------------- ajustes
@@ -162,13 +179,5 @@
         Close();
         await State.SetRatesAsync(rates.Usd, rates.Eur);
         Toasts.Show("Cotações atualizadas");
-    }
-
-    private async Task WipeAsync()
-    {
-        if (!await Js.ConfirmAsync("Apagar os dados deste navegador e sair da conta? O que está na nuvem não é apagado.")) return;
-        Close();
-        await State.WipeLocalAsync();
-        Toasts.Show("Dados apagados deste navegador");
     }
 }

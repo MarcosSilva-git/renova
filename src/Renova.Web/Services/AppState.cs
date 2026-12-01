@@ -13,8 +13,8 @@ public sealed record PaidResult(string Name, DateOnly NextDue, Func<Task> Undo);
 
 /// <summary>
 /// Estado da aplicação.
-/// Fonte da verdade: Firestore (login Google), sincronizado entre aparelhos.
-/// Cache local: localStorage — o app abre na hora e funciona offline.
+/// Fonte da verdade: Firestore (login Google obrigatório), sincronizado entre aparelhos.
+/// Cache local: localStorage — o app abre na hora e funciona offline. Sair da conta apaga o cache.
 /// </summary>
 public sealed class AppState(RenovaJs js)
 {
@@ -171,14 +171,6 @@ public sealed class AppState(RenovaJs js)
         d.Settings.Rates["EUR"] = eur;
     });
 
-    /// <summary>Apaga só a cópia deste navegador (e sai da conta). A nuvem continua intacta.</summary>
-    public async Task WipeLocalAsync()
-    {
-        if (CloudEmail is not null) await SignOutAsync();
-        await SetLastSyncAsync(null);
-        await ReplaceAllAsync(RenovaData.Empty(), pushCloud: false);
-    }
-
     // ------------------------------------------------------------ nuvem (Firebase)
 
     /// <summary>null = ok; senão, mensagem para o usuário.</summary>
@@ -196,10 +188,13 @@ public sealed class AppState(RenovaJs js)
         };
     }
 
+    /// <summary>Sai da conta e apaga a cópia deste navegador. Os dados continuam na nuvem.</summary>
     public async Task SignOutAsync()
     {
         _cloudCts?.Cancel();
         await js.CloudSignOutAsync();
+        await SetLastSyncAsync(null);
+        await ReplaceAllAsync(RenovaData.Empty(), pushCloud: false);
     }
 
     [JSInvokable]

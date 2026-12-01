@@ -2,26 +2,15 @@
     <span class="eyebrow mono">Comece por aqui</span>
     <h1>Todas as suas assinaturas, com o próximo vencimento sempre à vista.</h1>
     <p class="muted">
-        Domínios, servidores, softwares e serviços. Entre com o Google para ter os mesmos dados
-        no celular e no computador.
+        Domínios, servidores, softwares e serviços. Cadastre o primeiro e ele aparece em todos os seus aparelhos.
     </p>
     <div class="row-actions">
-        @if (CanSignIn)
-        {
-            <button type="button" class="btn btn-primary btn-lg" @onclick="OnSignIn"><Icon Name="google" Size="16" />Entrar com Google</button>
-            <button type="button" class="btn btn-ghost btn-lg" @onclick="OnNew">Adicionar item sem entrar</button>
-        }
-        else
-        {
-            <button type="button" class="btn btn-primary btn-lg" @onclick="OnNew">Adicionar primeiro item</button>
-        }
+        <button type="button" class="btn btn-primary btn-lg" @onclick="OnNew">Adicionar primeiro item</button>
         <button type="button" class="btn btn-link" @onclick="OnSample">Ver com dados de exemplo</button>
     </div>
 </section>
 
 @code {
-    [Parameter] public bool CanSignIn { get; set; }
     [Parameter] public EventCallback OnNew { get; set; }
     [Parameter] public EventCallback OnSample { get; set; }
-    [Parameter] public EventCallback OnSignIn { get; set; }
 }

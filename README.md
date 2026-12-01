@@ -11,7 +11,7 @@ Controle pessoal de assinaturas e vencimentos (domínios, VPS, softwares, servi�
 - "Marcar pago" avança o vencimento um ciclo e registra no histórico, com desfazer
 - Ciclos mensal, trimestral, semestral, anual e bienal
 - Filtro por categoria e busca (⌘K / Ctrl+K)
-- Sincronização entre aparelhos com login Google (Firebase)
+- Tela de login com Google e sincronização entre aparelhos (Firebase)
 - Responsivo
 
 ## Onde ficam os dados
@@ -19,7 +19,7 @@ Controle pessoal de assinaturas e vencimentos (domínios, VPS, softwares, servi�
 | Camada | Para quê |
 |---|---|
 | **Firestore** (Firebase) | Fonte da verdade. Com login Google, os mesmos dados no celular e no computador, atualizados em tempo real |
-| `localStorage` | Cache local: o site abre na hora e funciona offline; sem login, é o único armazenamento |
+| `localStorage` | Cache local: o site abre na hora e funciona offline. Sair da conta apaga o cache deste navegador |
 
 - Documento: `users/{uid}/renova/data`, com o JSON completo no campo `json` (formato abaixo).
 - Regras de segurança em [`firestore.rules`](firestore.rules): cada conta só acessa o próprio documento.
