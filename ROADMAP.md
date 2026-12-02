@@ -15,6 +15,14 @@ contrato com data de término.
 - Na lista e na linha do tempo, mostrar um selo "termina em 15 jan" quando faltar pouco.
 - Teste grátis: opção de marcar que, se não cancelar até a data, vira cobrança (avisar alguns dias antes no painel).
 
+### Modo "e se eu cancelar?"
+Simular cancelamentos para ver quanto você economizaria por ano, sem mexer nos dados.
+
+- Selecionar um ou mais itens e ver a economia por ano (e por mês) da sua parte, já convertida para reais.
+- Mostrar os totais como ficariam: custo mensal e anual antes → depois.
+- Nada é alterado: é só uma simulação. Se decidir cancelar de verdade, um botão leva a arquivar o item
+  (ou marcar a data de fim, quando existir).
+
 ## Concluído
 
 - 2026-12-01 — Editar pagamento no histórico (valor e data).
