@@ -94,4 +94,55 @@ public class PriceHistoryTests
         Assert.Equal(39.90m, c.FromAmount);
         Assert.Equal(Today, c.Date);
     }
+    private static Item Edit(Item item, decimal amount, DateOnly day)
+    {
+        var next = item.Clone();
+        next.Amount = amount;
+        DataOps.RecordPriceChange(item, next, day);
+        return next;
+    }
+
+    [Fact]
+    public void Corrigir_o_valor_no_mesmo_dia_nao_vira_reajuste()
+    {
+        var item = new Item { Id = "yt", Amount = 53.90m, Currency = "BRL" };
+
+        var final = Edit(Edit(item, 63.90m, Today), 53.90m, Today);
+
+        Assert.Empty(final.PriceHistory);
+    }
+
+    [Fact]
+    public void Varias_edicoes_no_mesmo_dia_viram_um_reajuste_so()
+    {
+        var item = new Item { Id = "nf", Amount = 39.90m, Currency = "BRL" };
+
+        var final = Edit(Edit(item, 49.90m, Today), 44.90m, Today);
+
+        var c = Assert.Single(final.PriceHistory);
+        Assert.Equal(39.90m, c.FromAmount);
+        Assert.Equal(44.90m, c.ToAmount);
+    }
+
+    [Fact]
+    public void Edicoes_em_dias_diferentes_continuam_separadas()
+    {
+        var item = new Item { Id = "nf", Amount = 39.90m, Currency = "BRL" };
+
+        var final = Edit(Edit(item, 44.90m, Today), 39.90m, Today.AddDays(30));
+
+        Assert.Equal(2, final.PriceHistory.Count);
+    }
+
+    [Fact]
+    public void Historico_salvo_com_ida_e_volta_no_mesmo_dia_e_limpo_ao_ler()
+    {
+        var item = new Item { Id = "yt", Name = "Youtube Premium", Amount = 53.90m, NextDue = Today };
+        item.PriceHistory.Add(new PriceChange { Date = Today, FromAmount = 53.90m, ToAmount = 63.90m });
+        item.PriceHistory.Add(new PriceChange { Date = Today, FromAmount = 63.90m, ToAmount = 53.90m });
+
+        var back = DataSerializer.Parse(DataSerializer.Serialize(new RenovaData { Items = [item] })).Data!;
+
+        Assert.Empty(back.Items[0].PriceHistory);
+    }
 }

@@ -79,7 +79,7 @@ public static class DataOps
     {
         if (previous is null) return;
         if (previous.Amount == updated.Amount && previous.Currency == updated.Currency) return;
-        updated.PriceHistory =
+        updated.PriceHistory = CompactPriceHistory(
         [
             .. previous.PriceHistory,
             new PriceChange
@@ -90,7 +90,38 @@ public static class DataOps
                 ToAmount = updated.Amount,
                 ToCurrency = updated.Currency,
             },
-        ];
+        ]);
+    }
+
+    /// <summary>
+    /// Junta as edições de valor do mesmo dia num reajuste só (do valor do início do dia ao do fim)
+    /// e descarta o dia em que o valor voltou ao que era: corrigir um erro de digitação não é reajuste.
+    /// Espera a lista em ordem de data (e, no mesmo dia, na ordem em que as edições aconteceram).
+    /// </summary>
+    public static List<PriceChange> CompactPriceHistory(IEnumerable<PriceChange> history)
+    {
+        var result = new List<PriceChange>();
+        foreach (var change in history)
+        {
+            if (result.Count > 0 && result[^1].Date == change.Date)
+            {
+                var first = result[^1];
+                result[^1] = new PriceChange
+                {
+                    Date = change.Date,
+                    FromAmount = first.FromAmount,
+                    FromCurrency = first.FromCurrency,
+                    ToAmount = change.ToAmount,
+                    ToCurrency = change.ToCurrency,
+                };
+            }
+            else
+            {
+                result.Add(change);
+            }
+        }
+        result.RemoveAll(c => c.FromAmount == c.ToAmount && c.FromCurrency == c.ToCurrency);
+        return result;
     }
 
     /// <summary>

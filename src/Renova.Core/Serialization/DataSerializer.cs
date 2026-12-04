@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Renova.Core.Domain;
 using Renova.Core.Models;
 
 namespace Renova.Core.Serialization;
@@ -151,7 +152,7 @@ public static class DataSerializer
                 Share = it.Share switch { "split" => ShareMode.Split, "others" => ShareMode.Others, _ => ShareMode.Mine },
                 SplitCount = Math.Clamp(it.SplitCount ?? 2, 2, 99),
                 SharedWith = it.SharedWith?.Trim() ?? "",
-                PriceHistory = (it.PriceHistory ?? [])
+                PriceHistory = DataOps.CompactPriceHistory((it.PriceHistory ?? [])
                     .Where(c => c is not null && c.FromAmount is not null && c.ToAmount is not null && TryParseDate(c.Date, out _))
                     .Select(c =>
                     {
@@ -165,8 +166,7 @@ public static class DataSerializer
                             ToCurrency = Catalog.ParseCurrency(c.ToCurrency),
                         };
                     })
-                    .OrderBy(c => c.Date)
-                    .ToList(),
+                    .OrderBy(c => c.Date)),
                 CreatedAt = it.CreatedAt ?? now,
                 UpdatedAt = it.UpdatedAt ?? now,
             });
